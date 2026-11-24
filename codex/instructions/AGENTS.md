@@ -8,7 +8,10 @@ OS: Windows 11 Pro. Prefer PowerShell 7 via `pwsh.exe`; use Windows PowerShell 5
 
 # Temporary Files
 
-Place temporary files in `.tmp` at the workspace root, or at the relevant repository root when the task concerns a repository. Do not create `.tmp` directories deeper in the directory tree or use alternative temporary locations. Within `.tmp`, name temporary files and task directories consistently using `YYYYMMDD-DO-SOMETHING`, with a descriptive task name and the appropriate file extension.
+- Place temporary files in `.tmp` at the workspace root, or at the relevant repository root when the task concerns a repository. Do not create `.tmp` directories deeper in the directory tree or use alternative temporary locations.
+- Name temporary files and task directories `YYYYMMDD-do-something`, with a descriptive task slug and appropriate extension.
+- Treat `.tmp/` as disposable by default; anything outside `.tmp/keep/` may be purged later by the user.
+- Use `.tmp/keep/YYYYMMDD-...` for non-production investigations or artifacts that are repeatedly referenced or worth preserving short-term, and note the path to the user. Promote truly durable decisions, docs, or reusable scripts to the repository's proper location instead of leaving them in `.tmp`.
 
 # Development Toolchain
 
