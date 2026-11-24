@@ -96,7 +96,7 @@ pwsh -NoProfile -File ./codex/scripts/Update-ModelCatalog.ps1 -Check -Json
 
 脚本从 `CODEX_CLI_PATH`、Codex 配置中记录的 CLI 路径或 PATH 查找客户端，也可用 `-CodexExecutable` 指定。凭据过期时会提示在 Codex 重新登录，不自行续期或修改凭据。官方原始目录保存为 `official-model-catalog.json`，不覆盖客户端维护的 `models_cache.json`；生成结果写入 `model-catalog.json`，目录变化后需重启 Codex。已有自定义目录应通过 `model_catalog_json` 启用，脚本不修改 `config.toml`。
 
-生成记录保存在仓库 `codex/.local/model-catalog.state.json`，由 `.gitignore` 排除。刷新按 Codex 目录互斥，先生成并校验再替换文件，失败时保留原目录；若生成结果被手动改过，先处理生成脚本报告的冲突。每次运行的源目录、生成结果与旧文件备份保留在本仓库 `.tmp/YYYYMMDD-refresh-model-catalog-*`，不包含登录凭据。操作为手动触发，不注册计划任务或后台服务。
+生成记录保存在仓库 `codex/.local/model-catalog.state.json`，由 `.gitignore` 排除。刷新按 Codex 目录互斥，先生成并校验再替换文件，失败时保留原目录；若生成结果被手动改过，先处理生成脚本报告的冲突。运行期在 `.tmp/YYYYMMDD-refresh-model-catalog-*` 中完成隔离生成与校验（不包含登录凭据）；正常检查或刷新完成后自动清理该临时目录，仅在发现未绑定可见模型或生成/发布异常时保留以便排查。操作为手动触发，不注册计划任务或后台服务。
 
 ## MCP 原型（已全部停用）
 

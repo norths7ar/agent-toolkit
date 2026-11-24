@@ -19,6 +19,9 @@ $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $promptRoot = Join-Path $repoRoot 'codex/instructions/base-instructions'
 $mutex = $null
 $ownsMutex = $false
+$stage = $null
+$fetchedOfficial = $false
+$keepStage = $false
 $logs = [Collections.Generic.List[string]]::new()
 $jsonEmitted = $false
 $failureDetails = @()
@@ -164,6 +167,7 @@ try {
     if ($upstream.models -isnot [array] -or -not $upstream.models.Count) { throw 'Official model catalog was empty or malformed. Existing catalog retained.' }
     $officialPath = Join-Path $stage 'official-model-catalog.json'
     [IO.File]::WriteAllText($officialPath, ([ordered]@{ models = $upstream.models } | ConvertTo-Json -Depth 100) + "`n", [Text.UTF8Encoding]::new($false))
+    $fetchedOfficial = $true
 
     $oldModels = @{}
     $previousPath = Join-Path $backupRoot 'model-catalog.json'
@@ -183,6 +187,7 @@ try {
     $removedFromPrev = @($oldModels.Keys | Where-Object { $_ -notin $upstreamIds } | Sort-Object)
 
     if ($unboundVisible.Count -gt 0) {
+        $keepStage = $true
         if ($addedFromPrev.Count) { Add-Log ("Added: " + ($addedFromPrev -join ', ')) }
         if ($removedFromPrev.Count) { Add-Log ("Removed from official catalog: " + ($removedFromPrev -join ', ')) }
         if ($hiddenKept.Count) { Add-Log ("Hidden official models kept as-is: " + ($hiddenKept -join ', ')) }
@@ -306,7 +311,6 @@ try {
         throw "Publishing failed: $publishError. Prior files restored. Backups: $backupRoot"
     }
 
-    Add-Log "Backup and fetched source: $stage"
     $summary = if ($changed) {
         "模型目录已更新（$($changeParts -join '、')），重启 Codex 后生效。"
     }
@@ -318,6 +322,15 @@ try {
 }
 catch {
     $msg = $_.Exception.Message
+    if ($stage -and $fetchedOfficial) {
+        $keepStage = $true
+        $alreadyMentioned = ($msg -like "*$stage*") -or (@($logs | Where-Object { $_ -like "*$stage*" }).Count -gt 0)
+        if (-not $alreadyMentioned) {
+            $retainedLine = "Retained staging artifacts for diagnosis: $stage"
+            $logs.Add($retainedLine)
+            if (-not $Json) { [Console]::Error.WriteLine($retainedLine) }
+        }
+    }
     $logs.Add("Model catalog refresh failed: $msg")
     if ($Json) {
         if (-not $jsonEmitted) {
@@ -330,6 +343,10 @@ catch {
     exit 1
 }
 finally {
+    if ($stage -and -not $keepStage -and (Test-Path -LiteralPath $stage)) {
+        try { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction Stop }
+        catch {}
+    }
     if ($ownsMutex) { $mutex.ReleaseMutex() }
     if ($mutex) { $mutex.Dispose() }
 }
