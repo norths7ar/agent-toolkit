@@ -4,7 +4,8 @@
       "path": "C:/Users/jnkyl/.agents/skills",
       "include_only": [
         "git-safe-workflow",
-        "fidelity-aware-implementation"
+        "fidelity-aware-implementation",
+        "powershell-safe-invocation"
       ]
     }
   ]
