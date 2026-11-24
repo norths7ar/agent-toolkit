@@ -52,15 +52,23 @@ Windows 右上角窗口按钮属于原生标题栏。宿主 Modal 的网页遮�
 
 ## 验证依据
 
-新版离线集成脚本位于工作区根 `.tmp/20261114-dsh-rc3/dsh/verify.mjs`，使用实际安装的 0.2.2-rc.3 核心模块和模拟模型。验证固定源记录不变、未注册预览、B 指南、保存回复转分支和重复继续聊。preset 组合与工作区关联为模拟实现；以下 rc.5 实验保留为早期设计依据，不作为新版运行验收结果。
+新版离线集成脚本归档于 [`verification/20261114-rc3/verify.mjs`](verification/20261114-rc3/verify.mjs)，使用实际安装的 0.2.2-rc.3 核心模块和模拟模型。验证固定源记录不变、未注册预览、B 指南、保存回复转分支和重复继续聊。preset 组合与工作区关联为模拟实现；以下 rc.5 实验保留为早期设计依据，不作为新版运行验收结果。
 
 本轮使用安装包内的真实 rc.5 模块和合成数据，未调用真实模型，未读写用户会话：
 
 - 未发布 Agent 实验通过 8 项断言：B 的指南进入请求、模型选择为 B、生成完成，且无 Session／Agent 注册、创建发布或持久化创建。LLM、工具与持久化服务为模拟实现；模型指南执行了现有插件的 apply 正文，未挂载完整部署 preset。
 - 分支接入实验通过 9 项断言：固定前缀不泄漏后续消息；原咨询、意见 ID、正文、模型归属和流记录保留；JSON 文件保存后经宿主 Session 恢复一致；可追加追问；持久映射原型可重复打开同一分支。
 
-实验脚本位于工作区根 `.tmp/20261110-opinion-context/probe.mjs` 与 `.tmp/20261110-opinion-promotion/verify.mjs`。它们是临时可行性证据，不是已落地的插件测试。映射实验不代表宿主自动提供幂等；JSON 恢复不代表已验证宿主重启。实际 Provider replay、工具历史、compact、部署插件以及桌面加载未在本轮动态覆盖。
+实验脚本归档于 [`verification/20261110-rc5/probe.mjs`](verification/20261110-rc5/probe.mjs) 与 [`verification/20261110-rc5/promotion.mjs`](verification/20261110-rc5/promotion.mjs)。它们是临时可行性证据，不是已落地的插件测试。映射实验不代表宿主自动提供幂等；JSON 恢复不代表已验证宿主重启。实际 Provider replay、工具历史、compact、部署插件以及桌面加载未在本轮动态覆盖。
 
-实现后的集成实验位于工作区根 `.tmp/20261110-opinion-context/implementation-host-query.mjs`，直接执行插件的 `backend.js` 和 `adapter.js`，使用真实 Cordis、AgentLoop、Session、SessionQuery、Tools、宿主命令控制器实现和模拟模型；验证 B 的指南、工具限制、延迟创建正式会话、已有回复保留及重复打开。Controller 的 preset 组合在该实验中模拟，未将其描述为完整 preset 的实机测试。
+实现后的集成实验归档于 [`verification/20261110-rc5/implementation-host-query.mjs`](verification/20261110-rc5/implementation-host-query.mjs)，直接执行插件的 `backend.js` 和 `adapter.js`，使用真实 Cordis、AgentLoop、Session、SessionQuery、Tools、宿主命令控制器实现和模拟模型；验证 B 的指南、工具限制、延迟创建正式会话、已有回复保留及重复打开。Controller 的 preset 组合在该实验中模拟，未将其描述为完整 preset 的实机测试。
 
 仓库内离线测试覆盖历史边界、提示词配置、流式状态、继续聊、旧版分支、停止／卸载和恢复。独立审查核对了宿主 UI 组件契约、锚点 preset 继承与可继续状态。后续仍需在实际 DSH 中验收新界面、真实模型生成和宿主重启恢复。
+
+### 历史脚本的重跑条件
+
+`verification/` 保存上述四份历史实验的验证逻辑，不随插件发布，也不加入常规测试。宿主模块、安装包、合成会话数据和旧运行输出不入库。2026-11-24 迁移只调整了插件、模型指南和输出路径；断言、模拟服务及内嵌宿主控制器源码保留。
+
+重跑须分别取得当时的宿主版本及其完整依赖：`20261110-rc5` 对应早期 rc.5 的 `prepare` 接口实验，`20261114-rc3` 对应 0.2.2-rc.3；版本名称沿用原实验记录，不能用当前最新版代替。将对应安装包中 `dsh/node_modules` 的依赖树提供在各日期目录的 `node_modules` 下，再以 Node.js 执行相应 `.mjs`。原实验使用 Node.js 24.18.1；迁移后的语法检查与格式化不等于旧宿主集成验证通过。
+
+涉及插件的脚本读取本仓库的 `adapter.js`、`backend.js` 以及相邻 `dsh-model-guidance/index.js`，重现历史结果还须使用与实验同期的插件实现。所有模型请求均为模拟；生成的结果和隔离 `DSH_HOME` 写入仓库根 `.tmp/20261124-second-opinion-history/`，不再依赖旧的工作区临时目录。
