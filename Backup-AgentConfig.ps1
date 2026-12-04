@@ -10,6 +10,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = $PSScriptRoot
+$thirdPartySkills = Get-Content -LiteralPath (Join-Path $repoRoot 'third-party-skills.json') -Raw | ConvertFrom-Json
+$excludedSkillPaths = @($thirdPartySkills.skills | ForEach-Object { $_.backupPaths })
 
 function Get-SkillFiles([string]$Root) {
     foreach ($entry in Get-ChildItem -LiteralPath $Root -Force) {
@@ -52,6 +54,11 @@ foreach ($location in $skillLocations) {
         (Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md') -PathType Leaf)
     })
     foreach ($skill in $skills) {
+        $skillPath = "$($location.Target)/$($skill.Name)"
+        if ($skillPath -in $excludedSkillPaths) {
+            Write-Output "SKIP (third-party): $skillPath"
+            continue
+        }
         if ($skill.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked source: $($skill.FullName)" }
         $name = $skill.Name
         $sourceRoot = $skill.FullName
@@ -96,6 +103,11 @@ if (Test-Path -LiteralPath $antigravityConfig -PathType Container) {
             Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md') -PathType Leaf
         })
         foreach ($skill in $agySkills) {
+            $skillPath = "antigravity/skills/$($skill.Name)"
+            if ($skillPath -in $excludedSkillPaths) {
+                Write-Output "SKIP (third-party): $skillPath"
+                continue
+            }
             if ($skill.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked source: $($skill.FullName)" }
             $name = $skill.Name
             $sourceRoot = $skill.FullName

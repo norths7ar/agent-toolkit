@@ -1,0 +1,16 @@
+{
+  "skills": [
+    {
+      "name": "impeccable",
+      "source": "https://github.com/pbakaus/impeccable",
+      "npmPackage": "impeccable",
+      "installedVersion": "4.13.1",
+      "providers": ["codex", "antigravity"],
+      "scope": "global",
+      "backupPaths": [
+        "skills/impeccable",
+        "antigravity/skills/impeccable"
+      ]
+    }
+  ]
+}
