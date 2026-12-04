@@ -13,7 +13,7 @@ OS: Windows 11 Pro. Prefer PowerShell 7 via `pwsh.exe`; use Windows PowerShell 5
 - Treat `.tmp/` as disposable by default; anything outside `.tmp/keep/` may be purged later by the user.
 - Use `.tmp/keep/YYYYMMDD-...` for non-production investigations or artifacts that are repeatedly referenced or worth preserving short-term, and note the path to the user. Promote truly durable decisions, docs, or reusable scripts to the repository's proper location instead of leaving them in `.tmp`.
 
-# Development Toolchain
+# Toolchain for Python and TypeScript
 
 - Shared runtime and development-tool baselines are maintained in `E:/Projects/agent-workspace/machine-rebuild/tooling-versions.json`, alongside the default configurations. Use these versions when creating projects or explicitly aligning development environments and project tooling.
 - Record adopted runtime and package-manager versions in the project's appropriate configuration. Add linting and formatting tools as exact development dependencies and update the project lockfile. During ordinary development, follow existing project tooling, configuration, declared versions, lockfiles, and commands, and verify that the invoked tools match them.

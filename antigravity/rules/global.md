@@ -16,7 +16,7 @@ OS: Windows 11 Pro. Prefer PowerShell 7 via `pwsh.exe`; use Windows PowerShell 5
 - Treat `.tmp/` as disposable by default; anything outside `.tmp/keep/` may be purged later by the user.
 - Use `.tmp/keep/YYYYMMDD-...` for non-production investigations or artifacts that are repeatedly referenced or worth preserving short-term, and note the path to the user. Promote truly durable decisions, docs, or reusable scripts to the repository's proper location instead of leaving them in `.tmp`.
 
-# Development Toolchain
+# Toolchain for Python and TypeScript
 
 - Shared runtime and development-tool baselines are maintained in `E:/Projects/agent-workspace/machine-rebuild/tooling-versions.json`, alongside the default configurations. Use these versions when creating projects or explicitly aligning development environments and project tooling.
 - Record adopted runtime and package-manager versions in the project's appropriate configuration. Add linting and formatting tools as exact development dependencies and update the project lockfile. During ordinary development, follow existing project tooling, configuration, declared versions, lockfiles, and commands, and verify that the invoked tools match them.
@@ -37,6 +37,7 @@ OS: Windows 11 Pro. Prefer PowerShell 7 via `pwsh.exe`; use Windows PowerShell 5
 ## JavaScript and TypeScript
 
 - Prefer TypeScript over JavaScript for new code; do not migrate existing JavaScript to TypeScript by default.
+- For new web frontends, default to React and Vite (with TypeScript and pnpm) unless the project specifies otherwise.
 - Follow the project's package-manager declaration, lockfile, and scripts. Use the shared Node.js and package-manager baselines when establishing or explicitly aligning tooling.
 - Maintain npm at its own baseline version; do not assume the version bundled with Node.js matches it.
 - Default to ESLint and Prettier for linting and formatting. When establishing project tooling, copy `eslint.config.mjs` and `prettier.config.json` from `E:/Projects/agent-workspace/machine-rebuild/` into the project configuration root; rename `prettier.config.json` to `.prettierrc.json`.
