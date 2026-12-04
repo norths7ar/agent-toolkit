@@ -13,7 +13,7 @@ description: Use for Git or gh writes, pushes, releases, or permission, authenti
 
 ## Push Targets
 
-- Before pushing, inspect the configured remotes and push URLs, and follow the project's push policy (for example, in `AGENTS.md`). Multiple remotes do not imply pushing to all of them; an upstream remote may be reference-only.
+- Follow the project's push policy (for example, in `AGENTS.md`). Check configured remotes only if they are not already known in this session; multiple remotes do not imply pushing to all of them (for example, an `upstream` remote may be reference-only).
 - When the project specifies primary and backup remotes, push the requested refs to both and verify each result separately. Report partial success explicitly; do not force-push to resolve a failed backup push without authorization.
 - If the intended push targets remain ambiguous after checking project instructions and configuration, ask before pushing. A request to commit does not authorize a push.
 
