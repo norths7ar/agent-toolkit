@@ -5,7 +5,8 @@
       "include_only": [
         "git-safe-workflow",
         "fidelity-aware-implementation",
-        "powershell-safe-invocation"
+        "powershell-safe-invocation",
+        "personal-design"
       ]
     }
   ]
