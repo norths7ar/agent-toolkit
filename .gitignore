@@ -5,7 +5,3 @@ __pycache__/
 /errors/
 .tmp/
 codex/.local/
-
-# Installed from third-party-skills.json; restored with the upstream installer.
-/skills/impeccable/
-/antigravity/skills/impeccable/

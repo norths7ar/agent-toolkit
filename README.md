@@ -11,7 +11,6 @@
 | [项目指令模板](AGENTS.project-template.md) | 作为项目根目录 `AGENTS.md` 的起点 |
 | [Skills](skills/) | 将需要的 Skill 目录复制到 `~/.agents/skills/`，用法见各自的 `SKILL.md` |
 | [Codex 专用 Skills](codex/skills/) | 将需要的 Skill 目录复制到 `~/.codex/skills/`，不加入跨工具共享目录 |
-| [第三方 Skills 安装清单](third-party-skills.json) | 记录通过上游安装器管理的 Skills，按下方恢复说明重新安装，不收集安装目录 |
 | [Antigravity 配置](antigravity/) | 包含 `skills.json` 共享声明、差异化覆盖 Skills 与全局规则/Hooks/Plugins 清单；换机恢复时先恢复 `~/.agents/skills/`，再将 `antigravity/` 复制到 `~/.gemini/config/`（若含 `GEMINI.md` 则放回 `~/.gemini/`） |
 | [DSH 指令](deepseek-harness/instructions/) | DSH 全局指令和模型提示词，供参考和取用 |
 
@@ -59,21 +58,7 @@ pwsh -File ./Backup-AgentConfig.ps1
 
 可通过 `-CodexRoot`、`-DshRoot`、`-SkillsRoot`、`-GeminiRoot` 指定来源目录。默认使用 `CODEX_HOME`、`DSH_HOME`，未设置时分别为 `~/.codex/`、`~/.dsh/`；Skills 默认读取 `~/.agents/skills/`，Antigravity 默认读取 `~/.gemini/` 下的 `GEMINI.md` 与 `config/`（`skills.json`、`plugins.json`、`hooks.json`、`rules/` 及差异化 `skills/`）。
 
-共享 Skills 收集到 `skills/`；`CodexRoot/skills/` 下的用户级 Skills 收集到 `codex/skills/`，跳过 `.system` 和没有 `SKILL.md` 的目录。[第三方安装清单](third-party-skills.json) 中的 `backupPaths` 使用仓库相对路径，脚本在遍历 Skill 内容前精确排除这些目录，并输出 `SKIP (third-party)`；`-Check` 使用相同规则。未列入清单的 Skills（包括用户级目录中安装的官方 Skills）仍按原方式收集。备份只新增或更新文件，不自动删除旧备份；移动 Skill 的归属或改为安装器管理时，应同步清理仓库中的旧目录。
-
-### 恢复第三方 Skills
-
-换机时先按上表恢复个人 Skills 和工具配置，再使用上游安装器恢复第三方 Skills。需要 Node.js 和网络连接；Impeccable 的 Codex 与 Antigravity 版本分别安装到 `~/.agents/skills/impeccable/` 和 `~/.gemini/config/skills/impeccable/`：
-
-```powershell
-npx impeccable install --providers=codex,antigravity --scope=global
-```
-
-按安装器提示选择是否启用 Hooks，完成后重启对应工具。命令和目标目录见 [Impeccable 官方安装说明](https://github.com/pbakaus/impeccable#installation)。
-
-清单中的 `installedVersion` 是最近确认的本机 Skill 版本，不是版本锁。上游安装器会下载当前发布的 Skill bundle，固定 `npx impeccable@版本` 只固定安装器，不能保证恢复同版 Skill。日常备份不会执行安装或升级；手动安装、升级后确认本机版本并更新清单。
-
-新增安装器管理的 Skill 时，在清单中记录来源、版本、目标工具和要排除的 `backupPaths`，并给 `.gitignore` 增加对应的精确目录规则。自行修改并维护源码的 Skill 继续按普通 Skill 备份，不加入排除清单。
+共享 Skills 收集到 `skills/`；`CodexRoot/skills/` 下的用户级 Skills 收集到 `codex/skills/`，跳过 `.system` 和没有 `SKILL.md` 的目录。用户级目录中安装的官方 Skills 也会收集。备份只新增或更新文件，不自动删除旧备份；移动 Skill 的归属时，应同步迁移仓库中的旧目录。
 
 ### 导出 DSH 提示词
 
