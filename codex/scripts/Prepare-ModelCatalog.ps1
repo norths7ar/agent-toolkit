@@ -18,7 +18,7 @@ $promptRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../instructions/b
 $outputPath = Join-Path $CodexRoot 'model-catalog.json'
 $StatePath = [IO.Path]::GetFullPath($StatePath)
 if (-not $SourceCatalog) {
-    $SourceCatalog = Join-Path $CodexRoot 'official-model-catalog.json'
+    $SourceCatalog = Join-Path $PSScriptRoot '../.local/official-model-catalog.json'
     if (-not (Test-Path -LiteralPath $SourceCatalog)) { $SourceCatalog = Join-Path $CodexRoot 'models_cache.json' }
 }
 $SourceCatalog = [IO.Path]::GetFullPath($SourceCatalog)

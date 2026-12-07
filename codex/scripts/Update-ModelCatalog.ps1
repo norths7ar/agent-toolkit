@@ -25,6 +25,8 @@ $keepStage = $false
 $logs = [Collections.Generic.List[string]]::new()
 $jsonEmitted = $false
 $failureDetails = @()
+$promptChangeDetails = @()
+$promptChangeSummary = ''
 
 function Add-Log([string]$Text) {
     if ([string]::IsNullOrEmpty($Text)) { return }
@@ -41,7 +43,7 @@ function Emit-JsonResult([string]$State, [string]$Summary, [string[]]$Details = 
     $payload = [ordered]@{
         state = $State
         summary = $Summary
-        details = @($Details | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        details = @(@($promptChangeDetails) + @($Details) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
         logs = @($logs)
     }
     Write-Output ($payload | ConvertTo-Json -Depth 10 -Compress)
@@ -52,6 +54,52 @@ function Get-FileDigest([string]$Path) {
         return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
     }
     return $null
+}
+
+function Save-OfficialPromptChanges([string]$PreviousPath, [array]$Models) {
+    if (-not (Test-Path -LiteralPath $PreviousPath -PathType Leaf)) { return }
+    $previous = @{}
+    foreach ($model in (Get-Content -LiteralPath $PreviousPath -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable).models) {
+        $previous[$model.slug] = $model
+    }
+    $changedModels = @($Models | Where-Object {
+        $previous.ContainsKey($_.slug) -and
+        $previous[$_.slug].model_messages.instructions_template -cne $_.model_messages.instructions_template
+    } | Sort-Object slug)
+    if (-not $changedModels.Count) { return }
+
+    $reportRoot = Join-Path $repoRoot ('.tmp/keep/{0}-official-prompt-changes-{1}' -f (Get-Date -Format yyyyMMdd), [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $reportRoot -Force | Out-Null
+    $report = [Collections.Generic.List[string]]::new()
+    $report.Add('# 官方提示词变化')
+    $report.Add('')
+    $report.Add('比较上次保存的官方目录与本次获取的官方目录，仅列出已有模型。此报告未合并或修改仓库 override 模板。')
+    $report.Add('')
+    $report.Add('获取时间：' + [DateTimeOffset]::Now.ToString('o'))
+    # Git diff uses exit code 1 for differences, not failure.
+    $PSNativeCommandUseErrorActionPreference = $false
+    $index = 0
+    foreach ($model in $changedModels) {
+        $index++
+        $beforeName = '{0:D2}-before.md' -f $index
+        $afterName = '{0:D2}-after.md' -f $index
+        $diffName = '{0:D2}-changes.diff' -f $index
+        $beforePath = Join-Path $reportRoot $beforeName
+        $afterPath = Join-Path $reportRoot $afterName
+        [IO.File]::WriteAllText($beforePath, [string]$previous[$model.slug].model_messages.instructions_template, [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText($afterPath, [string]$model.model_messages.instructions_template, [Text.UTF8Encoding]::new($false))
+        $diff = & git -c core.autocrlf=false diff --no-index --no-color --no-ext-diff --text -- $beforePath $afterPath
+        $diffExitCode = $LASTEXITCODE
+        if ($diffExitCode -notin 0, 1) { throw "Cannot generate official prompt diff for $($model.slug). Snapshots: $reportRoot" }
+        [IO.File]::WriteAllText((Join-Path $reportRoot $diffName), ($diff -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
+        $report.Add('')
+        $report.Add("## $($model.slug)")
+        $report.Add('')
+        $report.Add("[旧版原文]($beforeName) · [新版原文]($afterName) · [差异]($diffName)")
+    }
+    $reportPath = Join-Path $reportRoot 'README.md'
+    [IO.File]::WriteAllText($reportPath, ($report -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
+    return [pscustomobject]@{ Models = @($changedModels.slug); ReportPath = $reportPath }
 }
 
 function Resolve-CodexExecutable {
@@ -115,7 +163,7 @@ try {
     New-Item -ItemType Directory -Path $stagedHome, $backupRoot -Force | Out-Null
     $locations = @{
         'model-catalog.json' = Join-Path $CodexRoot 'model-catalog.json'
-        'official-model-catalog.json' = Join-Path $CodexRoot 'official-model-catalog.json'
+        'official-model-catalog.json' = Join-Path $repoRoot 'codex/.local/official-model-catalog.json'
         'model-catalog.state.json' = Join-Path $repoRoot 'codex/.local/model-catalog.state.json'
     }
     $paths = @($locations.Keys)
@@ -169,6 +217,18 @@ try {
     [IO.File]::WriteAllText($officialPath, ([ordered]@{ models = $upstream.models } | ConvertTo-Json -Depth 100) + "`n", [Text.UTF8Encoding]::new($false))
     $fetchedOfficial = $true
 
+    # Compare upstream text before Prepare-ModelCatalog replaces it with overrides.
+    $previousOfficialPath = Join-Path $backupRoot 'official-model-catalog.json'
+    $promptChanges = Save-OfficialPromptChanges -PreviousPath $previousOfficialPath -Models $upstream.models
+    if ($promptChanges) {
+        $promptChangeSummary = "已有模型的官方提示词发生变化：$($promptChanges.Models -join ', ')；未自动合并到 override。"
+        $promptChangeDetails = @($promptChangeSummary, "官方提示词差异与前后原文：$($promptChanges.ReportPath)")
+    }
+    elseif (-not (Test-Path -LiteralPath $previousOfficialPath)) {
+        $promptChangeDetails = @('没有上次官方目录，无法比较已有模型的官方提示词；成功刷新后建立比较基线。')
+    }
+    foreach ($detail in $promptChangeDetails) { Add-Log $detail }
+
     $oldModels = @{}
     $previousPath = Join-Path $backupRoot 'model-catalog.json'
     if (-not (Test-Path -LiteralPath $previousPath)) {
@@ -203,6 +263,7 @@ try {
 
         if ($Check) {
             $summary = "发现未绑定的可见模型：$($unboundVisible -join ', ')；请先编辑 bindings.json 后再刷新目录。"
+            if ($promptChangeSummary) { $summary += " $promptChangeSummary" }
             Add-Log $summary
             Add-Log 'Preview only; no Codex files changed.'
             Emit-JsonResult -State 'warning' -Summary $summary -Details $details
@@ -270,10 +331,15 @@ try {
             $state = 'warning'
             $summary = "检测到目录变更（$($changeParts -join '、')），当前仅检查未写入；确认后点击「刷新模型目录」生效。"
         }
+        elseif ($promptChanges) {
+            $state = 'warning'
+            $summary = '自定义模型目录无需更新。'
+        }
         else {
             $state = 'success'
             $summary = "已是最新（$($generated.models.Count) 个模型，$boundCount 个已绑定，$($hiddenKept.Count) 个隐藏模型原样保留）。"
         }
+        if ($promptChangeSummary) { $summary += " $promptChangeSummary" }
         Add-Log 'Preview only; no Codex files changed.'
         Emit-JsonResult -State $state -Summary $summary -Details $details
         return
@@ -317,8 +383,13 @@ try {
     else {
         "模型目录已是最新（$($generated.models.Count) 个模型），无需重启 Codex。"
     }
+    $state = 'success'
+    if ($promptChangeSummary) {
+        $state = 'warning'
+        $summary += " $promptChangeSummary"
+    }
     Add-Log $summary
-    Emit-JsonResult -State 'success' -Summary $summary -Details $details
+    Emit-JsonResult -State $state -Summary $summary -Details $details
 }
 catch {
     $msg = $_.Exception.Message

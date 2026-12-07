@@ -73,7 +73,7 @@ pwsh -File ./Backup-DshModelGuidance.ps1
 
 ### 生成 Codex 模型目录
 
-[Prepare-ModelCatalog.ps1](codex/scripts/Prepare-ModelCatalog.ps1) 根据已下载的官方目录（没有时使用 Codex 模型缓存）和仓库提示词生成 `model-catalog.json`。
+[Prepare-ModelCatalog.ps1](codex/scripts/Prepare-ModelCatalog.ps1) 根据仓库 `codex/.local/official-model-catalog.json` 中保存的官方目录（没有时使用 Codex 模型缓存）和仓库提示词生成 `model-catalog.json`。
 
 ```powershell
 pwsh -File ./codex/scripts/Prepare-ModelCatalog.ps1 -Check
@@ -94,7 +94,9 @@ pwsh -NoProfile -File ./codex/scripts/Update-ModelCatalog.ps1 -Check -Json
 
 刷新直接读取仓库中的 Markdown 与 `bindings.json`，不在 `.codex` 保存它们的副本，按完整模型 ID 应用绑定；官方 `visibility: "hide"` 的内部隐藏模型（如 `codex-auto-review`、`gpt-reserve`）原样保留。一旦出现未在 `bindings.json` 中绑定的可见模型，`-Check` 会告警提示具体模型名且不改动任何 Codex 文件，直接刷新则硬拦截并拒绝写入 `model-catalog.json`。官方移除模型后其仓库绑定仍保留；传入 `-Json` 时输出结构化 JSON 供 Service Desk 展示摘要与详情。日志列出新增、移除和更新的模型。`-Check` 获取并预览结果，不写入 Codex 配置目录。
 
-脚本从 `CODEX_CLI_PATH`、Codex 配置中记录的 CLI 路径或 PATH 查找客户端，也可用 `-CodexExecutable` 指定。凭据过期时会提示在 Codex 重新登录，不自行续期或修改凭据。官方原始目录保存为 `official-model-catalog.json`，不覆盖客户端维护的 `models_cache.json`；生成结果写入 `model-catalog.json`，目录变化后需重启 Codex。已有自定义目录应通过 `model_catalog_json` 启用，脚本不修改 `config.toml`。
+检查和刷新都会在套用 override 前，将已有模型的官方 `instructions_template` 与上次保存的官方目录比较。提示词变化单独显示在摘要和详情中（即使生成目录没变也会告警），前后原文及 `.diff` 保存在 `.tmp/keep/YYYYMMDD-official-prompt-changes-*/`，详情给出报告路径，供人工查看和选择性吸收；不会自动合并到 override。新模型仍走绑定流程。没有旧官方目录时会说明无法比较；`-Check` 不推进比较基线，成功刷新才保存新官方目录，差异报告继续保留。此检查仅随手动检查或刷新运行。
+
+脚本从 `CODEX_CLI_PATH`、Codex 配置中记录的 CLI 路径或 PATH 查找客户端，也可用 `-CodexExecutable` 指定。凭据过期时会提示在 Codex 重新登录，不自行续期或修改凭据。官方快照由本项目维护，保存在仓库 `codex/.local/official-model-catalog.json`，不覆盖客户端维护的 `models_cache.json`；供 Codex 使用的生成结果写入 `~/.codex/model-catalog.json`（或 `-CodexRoot` 指定目录），目录变化后需重启 Codex。已有自定义目录应通过 `model_catalog_json` 启用，脚本不修改 `config.toml`。差异文件使用 Git 生成，需要 `git` 在 PATH 中可用。
 
 生成记录保存在仓库 `codex/.local/model-catalog.state.json`，由 `.gitignore` 排除。刷新按 Codex 目录互斥，先生成并校验再替换文件，失败时保留原目录；若生成结果被手动改过，先处理生成脚本报告的冲突。运行期在 `.tmp/YYYYMMDD-refresh-model-catalog-*` 中完成隔离生成与校验（不包含登录凭据）；正常检查或刷新完成后自动清理该临时目录，仅在发现未绑定可见模型或生成/发布异常时保留以便排查。操作为手动触发，不注册计划任务或后台服务。
 
