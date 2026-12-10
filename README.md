@@ -87,18 +87,23 @@ pwsh -File ./codex/scripts/Prepare-ModelCatalog.ps1
 [Update-ModelCatalog.ps1](codex/scripts/Update-ModelCatalog.ps1) 使用本机 Codex 的 ChatGPT 登录凭据获取官方目录，再调用上述生成脚本。Service Desk V2 的“Codex 模型目录”维护任务调用同一入口；也可以直接执行：
 
 ```powershell
-pwsh -NoProfile -File ./codex/scripts/Update-ModelCatalog.ps1
 pwsh -NoProfile -File ./codex/scripts/Update-ModelCatalog.ps1 -Check
 pwsh -NoProfile -File ./codex/scripts/Update-ModelCatalog.ps1 -Check -Json
+pwsh -NoProfile -File ./codex/scripts/Update-ModelCatalog.ps1 -Check -ForceCheck
+pwsh -NoProfile -File ./codex/scripts/Update-ModelCatalog.ps1
 ```
 
 刷新直接读取仓库中的 Markdown 与 `bindings.json`，不在 `.codex` 保存它们的副本，按完整模型 ID 应用绑定；官方 `visibility: "hide"` 的内部隐藏模型（如 `codex-auto-review`、`gpt-reserve`）原样保留。一旦出现未在 `bindings.json` 中绑定的可见模型，`-Check` 会告警提示具体模型名且不改动任何 Codex 文件，直接刷新则硬拦截并拒绝写入 `model-catalog.json`。官方移除模型后其仓库绑定仍保留；传入 `-Json` 时输出结构化 JSON 供 Service Desk 展示摘要与详情。日志列出新增、移除和更新的模型。`-Check` 获取并预览结果，不写入 Codex 配置目录。
 
-检查和刷新都会在套用 override 前，将已有模型的官方 `instructions_template` 与上次保存的官方目录比较。提示词变化单独显示在摘要和详情中（即使生成目录没变也会告警），前后原文及 `.diff` 保存在 `.tmp/keep/YYYYMMDD-official-prompt-changes-*/`，详情给出报告路径，供人工查看和选择性吸收；不会自动合并到 override。新模型仍走绑定流程。没有旧官方目录时会说明无法比较；`-Check` 不推进比较基线，成功刷新才保存新官方目录，差异报告继续保留。此检查仅随手动检查或刷新运行。
+“检查更新”在快照获取后的 12 小时内复用同一份官方快照，并按当前本机目录和仓库提示词重新生成比较结果；超过 12 小时重新获取。`-Check -ForceCheck`（Service Desk 的“强制重新检查”）立即获取新快照。获取失败保留上次成功检查的快照和报告，报错而不把旧结果当作新结果。详情显示快照获取时间、来源和报告路径。
+
+“刷新模型目录”始终使用上次检查的官方快照，不因超过 12 小时而重新拉取；尚无已检查快照时提示先检查。刷新时仍读取当前仓库 Markdown 与绑定，因此可以检查出未绑定模型后补好绑定，再用同一快照刷新。想应用最新官方目录时，先强制重新检查再刷新。缓存索引按 Codex 配置目录区分，位于 `codex/.local/model-catalog-preview-*.json`。
+
+每次检查或刷新将官方快照、比较基线、生成目录和差异报告保存在 `.tmp/keep/YYYYMMDD-model-catalog-*/`。报告分别比较官方目录和包含 override 的生成目录，列出模型增删、变化字段路径、完整前后值及 JSON diff，区分字段不存在与 `null`；只展示数据，不推断字段含义。官方 `instructions_template` 的变化另保留可读原文与文本 diff，并继续在摘要告警（即使生成目录没变），供人工选择性吸收，不自动合并到 override。`-Check` 不推进官方比较基线，成功刷新才保存新官方目录。历史报告不会被后续检查或刷新覆盖、自动删除；可按需手动清理，但缓存索引仍引用的快照需要保留，否则需强制重新检查。
 
 脚本从 `CODEX_CLI_PATH`、Codex 配置中记录的 CLI 路径或 PATH 查找客户端，也可用 `-CodexExecutable` 指定。凭据过期时会提示在 Codex 重新登录，不自行续期或修改凭据。官方快照由本项目维护，保存在仓库 `codex/.local/official-model-catalog.json`，不覆盖客户端维护的 `models_cache.json`；供 Codex 使用的生成结果写入 `~/.codex/model-catalog.json`（或 `-CodexRoot` 指定目录），目录变化后需重启 Codex。已有自定义目录应通过 `model_catalog_json` 启用，脚本不修改 `config.toml`。差异文件使用 Git 生成，需要 `git` 在 PATH 中可用。
 
-生成记录保存在仓库 `codex/.local/model-catalog.state.json`，由 `.gitignore` 排除。刷新按 Codex 目录互斥，先生成并校验再替换文件，失败时保留原目录；若生成结果被手动改过，先处理生成脚本报告的冲突。运行期在 `.tmp/YYYYMMDD-refresh-model-catalog-*` 中完成隔离生成与校验（不包含登录凭据）；正常检查或刷新完成后自动清理该临时目录，仅在发现未绑定可见模型或生成/发布异常时保留以便排查。操作为手动触发，不注册计划任务或后台服务。
+生成记录保存在仓库 `codex/.local/model-catalog.state.json`，由 `.gitignore` 排除。刷新按 Codex 目录互斥，先生成并校验再替换文件，失败时保留原目录；若生成结果被手动改过，先处理生成脚本报告的冲突。运行期在 `.tmp/YYYYMMDD-refresh-model-catalog-*` 中完成隔离生成与校验（不包含登录凭据）；正常完成后只清理这个工作目录，`.tmp/keep/` 内的快照和报告继续保留。发现未绑定可见模型或生成/发布异常时也保留工作目录以便排查。操作为手动触发，不注册计划任务或后台服务。
 
 ## MCP 原型（已全部停用）
 

@@ -4,6 +4,7 @@ param(
     [string]$CodexRoot = $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }),
     [string]$CodexExecutable,
     [switch]$Check,
+    [switch]$ForceCheck,
     [switch]$Json
 )
 
@@ -27,6 +28,7 @@ $jsonEmitted = $false
 $failureDetails = @()
 $promptChangeDetails = @()
 $promptChangeSummary = ''
+$snapshotDetails = @()
 
 function Add-Log([string]$Text) {
     if ([string]::IsNullOrEmpty($Text)) { return }
@@ -43,7 +45,7 @@ function Emit-JsonResult([string]$State, [string]$Summary, [string[]]$Details = 
     $payload = [ordered]@{
         state = $State
         summary = $Summary
-        details = @(@($promptChangeDetails) + @($Details) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        details = @(@($snapshotDetails) + @($promptChangeDetails) + @($Details) | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
         logs = @($logs)
     }
     Write-Output ($payload | ConvertTo-Json -Depth 10 -Compress)
@@ -56,26 +58,25 @@ function Get-FileDigest([string]$Path) {
     return $null
 }
 
-function Save-OfficialPromptChanges([string]$PreviousPath, [array]$Models) {
+function Save-OfficialPromptChanges([string]$PreviousPath, [array]$Models, [string]$ReportRoot, [string]$FetchedAt) {
     if (-not (Test-Path -LiteralPath $PreviousPath -PathType Leaf)) { return }
     $previous = @{}
     foreach ($model in (Get-Content -LiteralPath $PreviousPath -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable).models) {
         $previous[$model.slug] = $model
     }
     $changedModels = @($Models | Where-Object {
-        $previous.ContainsKey($_.slug) -and
-        $previous[$_.slug].model_messages.instructions_template -cne $_.model_messages.instructions_template
-    } | Sort-Object slug)
+            $previous.ContainsKey($_.slug) -and
+            $previous[$_.slug].model_messages.instructions_template -cne $_.model_messages.instructions_template
+        } | Sort-Object slug)
     if (-not $changedModels.Count) { return }
 
-    $reportRoot = Join-Path $repoRoot ('.tmp/keep/{0}-official-prompt-changes-{1}' -f (Get-Date -Format yyyyMMdd), [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $reportRoot -Force | Out-Null
     $report = [Collections.Generic.List[string]]::new()
     $report.Add('# 官方提示词变化')
     $report.Add('')
     $report.Add('比较上次保存的官方目录与本次获取的官方目录，仅列出已有模型。此报告未合并或修改仓库 override 模板。')
     $report.Add('')
-    $report.Add('获取时间：' + [DateTimeOffset]::Now.ToString('o'))
+    $report.Add('获取时间：' + $FetchedAt)
     # Git diff uses exit code 1 for differences, not failure.
     $PSNativeCommandUseErrorActionPreference = $false
     $index = 0
@@ -100,6 +101,88 @@ function Save-OfficialPromptChanges([string]$PreviousPath, [array]$Models) {
     $reportPath = Join-Path $reportRoot 'README.md'
     [IO.File]::WriteAllText($reportPath, ($report -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
     return [pscustomobject]@{ Models = @($changedModels.slug); ReportPath = $reportPath }
+}
+
+# Field-level reports deliberately describe data, without interpreting model capabilities.
+function Get-CatalogFieldChange($Before, $After, [string]$Path = '') {
+    if ($Before -is [Collections.IDictionary] -and $After -is [Collections.IDictionary]) {
+        foreach ($key in (@(@($Before.Keys) + @($After.Keys)) | Sort-Object -Unique)) {
+            $field = if ($Path) { "$Path.$key" } else { $key }
+            if (-not $Before.Contains($key) -or -not $After.Contains($key)) {
+                [pscustomobject]@{
+                    field = $field
+                    beforeExists = $Before.Contains($key)
+                    afterExists = $After.Contains($key)
+                    before = $Before[$key]
+                    after = $After[$key]
+                }
+            }
+            else { Get-CatalogFieldChange -Before $Before[$key] -After $After[$key] -Path $field }
+        }
+        return
+    }
+    if ((ConvertTo-Json -InputObject $Before -Depth 100 -Compress) -cne (ConvertTo-Json -InputObject $After -Depth 100 -Compress)) {
+        [pscustomobject]@{ field = $Path; beforeExists = $true; afterExists = $true; before = $Before; after = $After }
+    }
+}
+
+function Save-CatalogReport([string]$PreviousPath, [string]$CurrentPath, [string]$ReportRoot, [string]$Title, [string]$FetchedAt) {
+    New-Item -ItemType Directory -Path $ReportRoot -Force | Out-Null
+    $beforePath = Join-Path $ReportRoot 'before.json'
+    $afterPath = Join-Path $ReportRoot 'after.json'
+    $hasBaseline = Test-Path -LiteralPath $PreviousPath -PathType Leaf
+    if ($hasBaseline) { Copy-Item -LiteralPath $PreviousPath -Destination $beforePath }
+    else { [IO.File]::WriteAllText($beforePath, '{"models":[]}', [Text.UTF8Encoding]::new($false)) }
+    Copy-Item -LiteralPath $CurrentPath -Destination $afterPath
+    $oldModels = @{}
+    foreach ($model in (Get-Content -LiteralPath $beforePath -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable).models) {
+        $oldModels[$model.slug] = $model
+    }
+    $newModels = @{}
+    foreach ($model in (Get-Content -LiteralPath $afterPath -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable).models) {
+        $newModels[$model.slug] = $model
+    }
+    $changes = @(foreach ($slug in (@(@($oldModels.Keys) + @($newModels.Keys)) | Sort-Object -Unique)) {
+            $fields = @(Get-CatalogFieldChange -Before $oldModels[$slug] -After $newModels[$slug])
+            if ($fields.Count) {
+                [pscustomobject]@{ model = $slug; beforeExists = $oldModels.ContainsKey($slug); afterExists = $newModels.ContainsKey($slug); fields = $fields }
+            }
+        })
+    $report = [Collections.Generic.List[string]]::new()
+    $report.Add("# $Title")
+    $report.Add('')
+    $report.Add("快照获取时间：$FetchedAt")
+    $report.Add('')
+    $report.Add('[旧目录](before.json) · [新目录](after.json) · [完整差异](changes.diff) · [结构化字段差异](changes.json)')
+    if (-not $hasBaseline) { $report.Add('没有旧目录，以下以空目录为基线。') }
+    if (-not $changes.Count) { $report.Add('没有字段变化。') }
+    foreach ($change in $changes) {
+        $report.Add('')
+        $report.Add("## $($change.model)")
+        if (-not $change.beforeExists) { $report.Add('新增模型。') }
+        elseif (-not $change.afterExists) { $report.Add('移除模型。') }
+        foreach ($field in $change.fields) {
+            $report.Add('')
+            $report.Add("### $($field.field)")
+            $report.Add('')
+            $report.Add($(if ($field.beforeExists) { '旧值：' } else { '旧值（字段不存在）：' }))
+            $report.Add('````json')
+            $report.Add((ConvertTo-Json -InputObject $field.before -Depth 100))
+            $report.Add('````')
+            $report.Add('')
+            $report.Add($(if ($field.afterExists) { '新值：' } else { '新值（字段不存在）：' }))
+            $report.Add('````json')
+            $report.Add((ConvertTo-Json -InputObject $field.after -Depth 100))
+            $report.Add('````')
+        }
+    }
+    $PSNativeCommandUseErrorActionPreference = $false
+    $diff = & git -c core.autocrlf=false diff --no-index --no-color --no-ext-diff --text -- $beforePath $afterPath
+    if ($LASTEXITCODE -notin 0, 1) { throw "Cannot generate catalog diff: $ReportRoot" }
+    [IO.File]::WriteAllText((Join-Path $ReportRoot 'changes.diff'), ($diff -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText((Join-Path $ReportRoot 'changes.json'), (ConvertTo-Json -InputObject $changes -Depth 100) + "`n", [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText((Join-Path $ReportRoot 'README.md'), ($report -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
+    return $changes
 }
 
 function Resolve-CodexExecutable {
@@ -139,6 +222,7 @@ function Publish-File([string]$Source, [string]$Destination) {
 }
 
 try {
+    if ($ForceCheck -and -not $Check) { throw '-ForceCheck must be used with -Check.' }
     $rootHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($CodexRoot.ToLowerInvariant())))
     $mutex = [Threading.Mutex]::new($false, "Local\CodexModelCatalog-$rootHash")
     try { $ownsMutex = $mutex.WaitOne(0) }
@@ -185,42 +269,91 @@ try {
         }
     }
 
-    $exe = Resolve-CodexExecutable
-    $versionOutput = & $exe --version 2>&1
-    if ($LASTEXITCODE -ne 0) { throw 'Codex version query failed.' }
-    $versionMatch = [regex]::Match(($versionOutput -join "`n"), 'codex-cli\s+(\d+\.\d+\.\d+)')
-    if (-not $versionMatch.Success) { throw 'Codex did not report a recognizable CLI version.' }
-    $version = $versionMatch.Groups[1].Value
-    Add-Log "Fetching official model catalog (Codex $version)..."
-    try { $auth = Get-Content -LiteralPath (Join-Path $CodexRoot 'auth.json') -Raw -Encoding utf8 | ConvertFrom-Json }
-    catch { throw 'Cannot read Codex login credentials. Sign in to the Codex app, then retry.' }
-    if (-not $auth.tokens.access_token -or -not $auth.tokens.account_id) {
-        throw 'No saved ChatGPT login is available. Sign in to the Codex app, then retry.'
+    $cachePath = Join-Path $repoRoot "codex/.local/model-catalog-preview-$rootHash.json"
+    $preview = $null
+    if (Test-Path -LiteralPath $cachePath) {
+        try {
+            $preview = Get-Content -LiteralPath $cachePath -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+            $preview.fetchedAt = ([DateTimeOffset]$preview.fetchedAt).ToString('o')
+            $snapshotDetails = @("上次检查快照获取时间：$($preview.fetchedAt)", "上次检查报告：$($preview.reportPath)")
+        }
+        catch {
+            if (-not $ForceCheck) { throw '无法读取检查缓存，请点击「强制重新检查」。' }
+            $preview = $null
+        }
     }
-    $headers = @{
-        Authorization = 'Bearer ' + $auth.tokens.access_token
-        'ChatGPT-Account-Id' = $auth.tokens.account_id
-        Originator = 'codex_cli_rs'
-        'User-Agent' = "codex_cli_rs/$version"
+    if (-not $Check -and -not $preview) { throw '尚无已检查的目录快照，请先点击「检查更新」。' }
+    $fetch = $Check -and ($ForceCheck -or -not $preview -or ([DateTimeOffset]::UtcNow - [DateTimeOffset]::Parse($preview.fetchedAt)).TotalHours -ge 12)
+    if ($fetch) {
+        $exe = Resolve-CodexExecutable
+        $versionOutput = & $exe --version 2>&1
+        if ($LASTEXITCODE -ne 0) { throw 'Codex version query failed.' }
+        $versionMatch = [regex]::Match(($versionOutput -join "`n"), 'codex-cli\s+(\d+\.\d+\.\d+)')
+        if (-not $versionMatch.Success) { throw 'Codex did not report a recognizable CLI version.' }
+        $version = $versionMatch.Groups[1].Value
+        Add-Log "Fetching official model catalog (Codex $version)..."
+        try { $auth = Get-Content -LiteralPath (Join-Path $CodexRoot 'auth.json') -Raw -Encoding utf8 | ConvertFrom-Json }
+        catch { throw 'Cannot read Codex login credentials. Sign in to the Codex app, then retry.' }
+        if (-not $auth.tokens.access_token -or -not $auth.tokens.account_id) {
+            throw 'No saved ChatGPT login is available. Sign in to the Codex app, then retry.'
+        }
+        $headers = @{
+            Authorization = 'Bearer ' + $auth.tokens.access_token
+            'ChatGPT-Account-Id' = $auth.tokens.account_id
+            Originator = 'codex_cli_rs'
+            'User-Agent' = "codex_cli_rs/$version"
+        }
+        try {
+            $response = Invoke-WebRequest -Uri "https://chatgpt.com/backend-api/codex/models?client_version=$version" -Headers $headers -MaximumRedirection 0 -TimeoutSec 60 -SkipHttpErrorCheck
+        }
+        catch { throw 'Official model catalog request failed (network, TLS, timeout, or redirect). Existing catalog retained.' }
+        finally { $headers = $null; $auth = $null }
+        if ($response.StatusCode -eq 401) { throw 'Codex login has expired. Sign in again in Codex, then retry; no credentials were changed.' }
+        if ($response.StatusCode -ne 200) { throw "Official model catalog returned HTTP $($response.StatusCode). Existing catalog retained." }
+        try { $upstream = $response.Content | ConvertFrom-Json -AsHashtable }
+        catch { throw 'Official model catalog was not valid JSON. Existing catalog retained.' }
+        if ($upstream.models -isnot [array] -or -not $upstream.models.Count) { throw 'Official model catalog was empty or malformed. Existing catalog retained.' }
+        $officialPath = Join-Path $stage 'official-model-catalog.json'
+        [IO.File]::WriteAllText($officialPath, ([ordered]@{ models = $upstream.models } | ConvertTo-Json -Depth 100) + "`n", [Text.UTF8Encoding]::new($false))
+        $fetchedAt = [DateTimeOffset]::Now.ToString('o')
     }
-    try {
-        $response = Invoke-WebRequest -Uri "https://chatgpt.com/backend-api/codex/models?client_version=$version" -Headers $headers -MaximumRedirection 0 -TimeoutSec 60 -SkipHttpErrorCheck
+    else {
+        $officialPath = Join-Path $stage 'official-model-catalog.json'
+        if (-not (Test-Path -LiteralPath $preview.snapshotPath -PathType Leaf)) { throw '已检查的快照文件不存在，请点击「强制重新检查」。' }
+        Copy-Item -LiteralPath $preview.snapshotPath -Destination $officialPath
+        if ((Get-FileDigest $officialPath) -ne $preview.snapshotSha256) { throw '已检查的快照被修改，请点击「强制重新检查」。' }
+        $upstream = Get-Content -LiteralPath $officialPath -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+        $fetchedAt = $preview.fetchedAt
+        Add-Log $(if ($Check) { '复用 12 小时内的已检查快照。' } else { '刷新使用上次检查的快照，不重新获取官方目录。' })
     }
-    catch { throw 'Official model catalog request failed (network, TLS, timeout, or redirect). Existing catalog retained.' }
-    finally { $headers = $null; $auth = $null }
-    if ($response.StatusCode -eq 401) { throw 'Codex login has expired. Sign in again in Codex, then retry; no credentials were changed.' }
-    if ($response.StatusCode -ne 200) { throw "Official model catalog returned HTTP $($response.StatusCode). Existing catalog retained." }
-    try { $upstream = $response.Content | ConvertFrom-Json -AsHashtable }
-    catch { throw 'Official model catalog was not valid JSON. Existing catalog retained.' }
-    if ($upstream.models -isnot [array] -or -not $upstream.models.Count) { throw 'Official model catalog was empty or malformed. Existing catalog retained.' }
-    $officialPath = Join-Path $stage 'official-model-catalog.json'
-    [IO.File]::WriteAllText($officialPath, ([ordered]@{ models = $upstream.models } | ConvertTo-Json -Depth 100) + "`n", [Text.UTF8Encoding]::new($false))
     $fetchedOfficial = $true
 
-    # Compare upstream text before Prepare-ModelCatalog replaces it with overrides.
+    # Keep immutable comparison artifacts outside the disposable generation stage.
+    $reportRoot = Join-Path $repoRoot ('.tmp/keep/{0}-model-catalog-{1}' -f (Get-Date -Format yyyyMMdd), [guid]::NewGuid().ToString('N'))
+    $officialReportRoot = Join-Path $reportRoot 'official'
     $previousOfficialPath = Join-Path $backupRoot 'official-model-catalog.json'
-    $promptChanges = Save-OfficialPromptChanges -PreviousPath $previousOfficialPath -Models $upstream.models
+    $officialChanges = @(Save-CatalogReport -PreviousPath $previousOfficialPath -CurrentPath $officialPath -ReportRoot $officialReportRoot -Title '官方模型目录字段差异' -FetchedAt $fetchedAt)
+    $reportPath = Join-Path $reportRoot 'README.md'
+    $reportLines = @('# Codex 模型目录检查', '', "快照获取时间：$fetchedAt", '', '[官方字段差异](official/README.md) · [官方快照](official/after.json)', '', '官方差异以最后一次成功刷新保存的官方目录为基线；生成目录差异包含当前仓库 override。')
+    [IO.File]::WriteAllText($reportPath, ($reportLines -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
+    $snapshotDetails = @("快照获取时间：$fetchedAt", "快照来源：$(if ($fetch) { '本次在线获取' } else { '复用已检查快照' })", "目录差异报告：$reportPath")
+    foreach ($change in $officialChanges) {
+        $snapshotDetails += "官方字段变化（$($change.model)）：$($change.fields.field -join ', ')"
+    }
+    foreach ($detail in $snapshotDetails) { Add-Log $detail }
+    $nextPreview = [ordered]@{
+        fetchedAt = $fetchedAt
+        snapshotPath = if ($fetch) { Join-Path $officialReportRoot 'after.json' } else { $preview.snapshotPath }
+        snapshotSha256 = Get-FileDigest $officialPath
+        reportPath = $reportPath
+    }
+    $previewPath = Join-Path $stage 'preview.json'
+    [IO.File]::WriteAllText($previewPath, ($nextPreview | ConvertTo-Json) + "`n", [Text.UTF8Encoding]::new($false))
+
+    # Compare upstream text before Prepare-ModelCatalog replaces it with overrides.
+    $promptChanges = Save-OfficialPromptChanges -PreviousPath $previousOfficialPath -Models $upstream.models -ReportRoot (Join-Path $reportRoot 'prompts') -FetchedAt $fetchedAt
     if ($promptChanges) {
+        [IO.File]::AppendAllText($reportPath, "`n[官方主提示词原文与差异](prompts/README.md)`n", [Text.UTF8Encoding]::new($false))
         $promptChangeSummary = "已有模型的官方提示词发生变化：$($promptChanges.Models -join ', ')；未自动合并到 override。"
         $promptChangeDetails = @($promptChangeSummary, "官方提示词差异与前后原文：$($promptChanges.ReportPath)")
     }
@@ -262,6 +395,7 @@ try {
         $details.Add("已保存官方目录快照：$officialPath")
 
         if ($Check) {
+            Publish-File $previewPath $cachePath
             $summary = "发现未绑定的可见模型：$($unboundVisible -join ', ')；请先编辑 bindings.json 后再刷新目录。"
             if ($promptChangeSummary) { $summary += " $promptChangeSummary" }
             Add-Log $summary
@@ -283,6 +417,8 @@ try {
 
     $generatedPath = Join-Path $stagedHome 'model-catalog.json'
     $generated = Get-Content -LiteralPath $generatedPath -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+    $generatedChanges = @(Save-CatalogReport -PreviousPath $previousPath -CurrentPath $generatedPath -ReportRoot (Join-Path $reportRoot 'generated') -Title '生成目录字段差异（含仓库 override）' -FetchedAt $fetchedAt)
+    [IO.File]::AppendAllText($reportPath, "`n[生成目录字段差异](generated/README.md)`n", [Text.UTF8Encoding]::new($false))
     $added = [Collections.Generic.List[string]]::new()
     $updated = [Collections.Generic.List[string]]::new()
     $removed = [Collections.Generic.List[string]]::new()
@@ -292,7 +428,7 @@ try {
             $added.Add($model.slug)
             Add-Log "Added: $($model.slug)"
         }
-        elseif (($oldModels[$model.slug] | ConvertTo-Json -Depth 100 -Compress) -cne ($model | ConvertTo-Json -Depth 100 -Compress)) {
+        elseif ($model.slug -in $generatedChanges.model) {
             $updated.Add($model.slug)
             Add-Log "Updated: $($model.slug)"
         }
@@ -327,6 +463,7 @@ try {
     if ($hiddenKept.Count) { $details.Add("隐藏模型原样保留：$($hiddenKept -join ', ')") }
 
     if ($Check) {
+        Publish-File $previewPath $cachePath
         if ($changed) {
             $state = 'warning'
             $summary = "检测到目录变更（$($changeParts -join '、')），当前仅检查未写入；确认后点击「刷新模型目录」生效。"
@@ -389,6 +526,7 @@ try {
         $summary += " $promptChangeSummary"
     }
     Add-Log $summary
+    [IO.File]::AppendAllText($reportPath, "`n刷新结果：$summary`n", [Text.UTF8Encoding]::new($false))
     Emit-JsonResult -State $state -Summary $summary -Details $details
 }
 catch {
