@@ -221,6 +221,34 @@ function Publish-File([string]$Source, [string]$Destination) {
     }
 }
 
+function Publish-CatalogReport([ValidateSet('latest-check', 'last-refresh')][string]$Slot) {
+    $destination = [IO.Path]::GetFullPath((Join-Path $reportStore $Slot))
+    $source = [IO.Path]::GetFullPath($reportRoot)
+    $backup = [IO.Path]::GetFullPath((Join-Path $stage 'previous-report'))
+    $stagePrefix = [IO.Path]::GetFullPath($stage).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    $storePrefix = [IO.Path]::GetFullPath($reportStore).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    if (-not $source.StartsWith($stagePrefix, [StringComparison]::OrdinalIgnoreCase) -or
+        -not $backup.StartsWith($stagePrefix, [StringComparison]::OrdinalIgnoreCase) -or
+        -not $destination.StartsWith($storePrefix, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Report publication paths are outside their working directories.'
+    }
+    New-Item -ItemType Directory -Path $reportStore -Force | Out-Null
+    $hadPrevious = Test-Path -LiteralPath $destination
+    $installed = $false
+    if ($hadPrevious) { [IO.Directory]::Move($destination, $backup) }
+    try {
+        [IO.Directory]::Move($source, $destination)
+        $installed = $true
+        if ($Slot -eq 'latest-check') { Publish-File $previewPath $cachePath }
+    }
+    catch {
+        # Restore the report together with its unchanged cache index on failure.
+        if ($installed) { [IO.Directory]::Move($destination, $source) }
+        if ($hadPrevious) { [IO.Directory]::Move($backup, $destination) }
+        throw
+    }
+}
+
 try {
     if ($ForceCheck -and -not $Check) { throw '-ForceCheck must be used with -Check.' }
     $rootHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($CodexRoot.ToLowerInvariant())))
@@ -270,6 +298,7 @@ try {
     }
 
     $cachePath = Join-Path $repoRoot "codex/.local/model-catalog-preview-$rootHash.json"
+    $reportStore = Join-Path $repoRoot "codex/.local/model-catalog-reports-$rootHash"
     $preview = $null
     if (Test-Path -LiteralPath $cachePath) {
         try {
@@ -282,16 +311,30 @@ try {
             $preview = $null
         }
     }
+    $exe = Resolve-CodexExecutable
+    $versionOutput = & $exe --version 2>&1
+    if ($LASTEXITCODE -ne 0) { throw 'Codex version query failed.' }
+    $versionMatch = [regex]::Match(($versionOutput -join "`n"), 'codex-cli\s+(\d+\.\d+\.\d+)')
+    if (-not $versionMatch.Success) { throw 'Codex did not report a recognizable CLI version.' }
+    $version = $versionMatch.Groups[1].Value
+    $requestSource = [ordered]@{
+        originator = 'Codex Desktop'
+        clientVersion = $version
+        userAgent = "codex_cli_rs/$version"
+    }
+    $sourceMatches = $preview -and $preview.source -and
+        $preview.source.originator -ceq $requestSource.originator -and
+        $preview.source.clientVersion -ceq $requestSource.clientVersion -and
+        $preview.source.userAgent -ceq $requestSource.userAgent
+    if ($preview -and -not $sourceMatches) {
+        if (-not $Check) { throw '检查快照的客户端来源缺失或已变化，请先点击「检查更新」，再刷新。' }
+        Add-Log '检查缓存的客户端来源缺失或已变化，本次重新获取 Codex Desktop 目录。'
+        $preview = $null
+    }
     if (-not $Check -and -not $preview) { throw '尚无已检查的目录快照，请先点击「检查更新」。' }
     $fetch = $Check -and ($ForceCheck -or -not $preview -or ([DateTimeOffset]::UtcNow - [DateTimeOffset]::Parse($preview.fetchedAt)).TotalHours -ge 12)
     if ($fetch) {
-        $exe = Resolve-CodexExecutable
-        $versionOutput = & $exe --version 2>&1
-        if ($LASTEXITCODE -ne 0) { throw 'Codex version query failed.' }
-        $versionMatch = [regex]::Match(($versionOutput -join "`n"), 'codex-cli\s+(\d+\.\d+\.\d+)')
-        if (-not $versionMatch.Success) { throw 'Codex did not report a recognizable CLI version.' }
-        $version = $versionMatch.Groups[1].Value
-        Add-Log "Fetching official model catalog (Codex $version)..."
+        Add-Log "Fetching official model catalog (Codex Desktop, Codex $version)..."
         try { $auth = Get-Content -LiteralPath (Join-Path $CodexRoot 'auth.json') -Raw -Encoding utf8 | ConvertFrom-Json }
         catch { throw 'Cannot read Codex login credentials. Sign in to the Codex app, then retry.' }
         if (-not $auth.tokens.access_token -or -not $auth.tokens.account_id) {
@@ -300,8 +343,8 @@ try {
         $headers = @{
             Authorization = 'Bearer ' + $auth.tokens.access_token
             'ChatGPT-Account-Id' = $auth.tokens.account_id
-            Originator = 'codex_cli_rs'
-            'User-Agent' = "codex_cli_rs/$version"
+            Originator = $requestSource.originator
+            'User-Agent' = $requestSource.userAgent
         }
         try {
             $response = Invoke-WebRequest -Uri "https://chatgpt.com/backend-api/codex/models?client_version=$version" -Headers $headers -MaximumRedirection 0 -TimeoutSec 60 -SkipHttpErrorCheck
@@ -314,7 +357,7 @@ try {
         catch { throw 'Official model catalog was not valid JSON. Existing catalog retained.' }
         if ($upstream.models -isnot [array] -or -not $upstream.models.Count) { throw 'Official model catalog was empty or malformed. Existing catalog retained.' }
         $officialPath = Join-Path $stage 'official-model-catalog.json'
-        [IO.File]::WriteAllText($officialPath, ([ordered]@{ models = $upstream.models } | ConvertTo-Json -Depth 100) + "`n", [Text.UTF8Encoding]::new($false))
+        [IO.File]::WriteAllText($officialPath, ([ordered]@{ source = $requestSource; models = $upstream.models } | ConvertTo-Json -Depth 100) + "`n", [Text.UTF8Encoding]::new($false))
         $fetchedAt = [DateTimeOffset]::Now.ToString('o')
     }
     else {
@@ -328,24 +371,42 @@ try {
     }
     $fetchedOfficial = $true
 
-    # Keep immutable comparison artifacts outside the disposable generation stage.
-    $reportRoot = Join-Path $repoRoot ('.tmp/keep/{0}-model-catalog-{1}' -f (Get-Date -Format yyyyMMdd), [guid]::NewGuid().ToString('N'))
+    # Build reports in isolation, then replace only the successful operation's slot.
+    $reportRoot = Join-Path $stage 'report'
+    $reportSlot = if ($Check) { 'latest-check' } else { 'last-refresh' }
+    $publishedReportRoot = Join-Path $reportStore $reportSlot
+    $publishedReportPath = Join-Path $publishedReportRoot 'README.md'
     $officialReportRoot = Join-Path $reportRoot 'official'
     $previousOfficialPath = Join-Path $backupRoot 'official-model-catalog.json'
+    $baselineSource = $null
+    if (Test-Path -LiteralPath $previousOfficialPath) {
+        $baselineSource = (Get-Content -LiteralPath $previousOfficialPath -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable).source
+    }
+    $sourceNote = "请求来源：$($requestSource.originator)；客户端版本：$version；User-Agent：$($requestSource.userAgent)。"
+    if ((Test-Path -LiteralPath $previousOfficialPath) -and $baselineSource.originator -cne $requestSource.originator) {
+        $oldOriginator = if ($baselineSource.originator) { $baselineSource.originator } else { '未记录（旧脚本使用 codex_cli_rs）' }
+        $sourceNote += " 来源切换：$oldOriginator → $($requestSource.originator)；以下差异包含来源切换，不应全部解释为同一来源的官方更新。"
+    }
     $officialChanges = @(Save-CatalogReport -PreviousPath $previousOfficialPath -CurrentPath $officialPath -ReportRoot $officialReportRoot -Title '官方模型目录字段差异' -FetchedAt $fetchedAt)
     $reportPath = Join-Path $reportRoot 'README.md'
-    $reportLines = @('# Codex 模型目录检查', '', "快照获取时间：$fetchedAt", '', '[官方字段差异](official/README.md) · [官方快照](official/after.json)', '', '官方差异以最后一次成功刷新保存的官方目录为基线；生成目录差异包含当前仓库 override。')
+    $operationTime = [DateTimeOffset]::Now.ToString('o')
+    $reportLines = @("# Codex 模型目录$(if ($Check) { '检查' } else { '刷新' })", '', "快照获取时间：$fetchedAt", "$(if ($Check) { '检查' } else { '刷新' })时间：$operationTime", '', '[官方字段差异](official/README.md) · [官方快照](official/after.json)', '', '官方差异以最后一次成功刷新保存的官方目录为基线；生成目录差异包含当前仓库 override。')
+    $reportLines += @('', $sourceNote)
     [IO.File]::WriteAllText($reportPath, ($reportLines -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
-    $snapshotDetails = @("快照获取时间：$fetchedAt", "快照来源：$(if ($fetch) { '本次在线获取' } else { '复用已检查快照' })", "目录差异报告：$reportPath")
+    $snapshotDetails = @("快照获取时间：$fetchedAt", "快照来源：$(if ($fetch) { '本次在线获取' } else { '复用已检查快照' })", "目录差异报告：$publishedReportPath")
+    $snapshotDetails += $sourceNote
+    $lastRefreshPath = Join-Path $reportStore 'last-refresh/README.md'
+    if ($Check -and (Test-Path -LiteralPath $lastRefreshPath)) { $snapshotDetails += "最近一次刷新记录：$lastRefreshPath" }
     foreach ($change in $officialChanges) {
         $snapshotDetails += "官方字段变化（$($change.model)）：$($change.fields.field -join ', ')"
     }
     foreach ($detail in $snapshotDetails) { Add-Log $detail }
     $nextPreview = [ordered]@{
+        source = $requestSource
         fetchedAt = $fetchedAt
-        snapshotPath = if ($fetch) { Join-Path $officialReportRoot 'after.json' } else { $preview.snapshotPath }
+        snapshotPath = Join-Path $publishedReportRoot 'official/after.json'
         snapshotSha256 = Get-FileDigest $officialPath
-        reportPath = $reportPath
+        reportPath = $publishedReportPath
     }
     $previewPath = Join-Path $stage 'preview.json'
     [IO.File]::WriteAllText($previewPath, ($nextPreview | ConvertTo-Json) + "`n", [Text.UTF8Encoding]::new($false))
@@ -355,7 +416,7 @@ try {
     if ($promptChanges) {
         [IO.File]::AppendAllText($reportPath, "`n[官方主提示词原文与差异](prompts/README.md)`n", [Text.UTF8Encoding]::new($false))
         $promptChangeSummary = "已有模型的官方提示词发生变化：$($promptChanges.Models -join ', ')；未自动合并到 override。"
-        $promptChangeDetails = @($promptChangeSummary, "官方提示词差异与前后原文：$($promptChanges.ReportPath)")
+        $promptChangeDetails = @($promptChangeSummary, "官方提示词差异与前后原文：$(Join-Path $publishedReportRoot 'prompts/README.md')")
     }
     elseif (-not (Test-Path -LiteralPath $previousOfficialPath)) {
         $promptChangeDetails = @('没有上次官方目录，无法比较已有模型的官方提示词；成功刷新后建立比较基线。')
@@ -380,22 +441,22 @@ try {
     $removedFromPrev = @($oldModels.Keys | Where-Object { $_ -notin $upstreamIds } | Sort-Object)
 
     if ($unboundVisible.Count -gt 0) {
-        $keepStage = $true
         if ($addedFromPrev.Count) { Add-Log ("Added: " + ($addedFromPrev -join ', ')) }
         if ($removedFromPrev.Count) { Add-Log ("Removed from official catalog: " + ($removedFromPrev -join ', ')) }
         if ($hiddenKept.Count) { Add-Log ("Hidden official models kept as-is: " + ($hiddenKept -join ', ')) }
         Add-Log ("Unbound visible models (action required): " + ($unboundVisible -join ', '))
-        Add-Log "Fetched official snapshot: $officialPath"
+        $retainedSnapshot = if ($Check) { $nextPreview.snapshotPath } else { $officialPath }
+        Add-Log "Fetched official snapshot: $retainedSnapshot"
 
         $details = [Collections.Generic.List[string]]::new()
         $details.Add("未绑定可见模型（需先处理 bindings.json）：$($unboundVisible -join ', ')")
         if ($addedFromPrev.Count) { $details.Add("新增官方模型：$($addedFromPrev -join ', ')") }
         if ($removedFromPrev.Count) { $details.Add("官方已移除模型：$($removedFromPrev -join ', ')") }
         if ($hiddenKept.Count) { $details.Add("隐藏模型原样保留：$($hiddenKept -join ', ')") }
-        $details.Add("已保存官方目录快照：$officialPath")
+        $details.Add("已保存官方目录快照：$retainedSnapshot")
 
         if ($Check) {
-            Publish-File $previewPath $cachePath
+            Publish-CatalogReport -Slot 'latest-check'
             $summary = "发现未绑定的可见模型：$($unboundVisible -join ', ')；请先编辑 bindings.json 后再刷新目录。"
             if ($promptChangeSummary) { $summary += " $promptChangeSummary" }
             Add-Log $summary
@@ -463,7 +524,7 @@ try {
     if ($hiddenKept.Count) { $details.Add("隐藏模型原样保留：$($hiddenKept -join ', ')") }
 
     if ($Check) {
-        Publish-File $previewPath $cachePath
+        Publish-CatalogReport -Slot 'latest-check'
         if ($changed) {
             $state = 'warning'
             $summary = "检测到目录变更（$($changeParts -join '、')），当前仅检查未写入；确认后点击「刷新模型目录」生效。"
@@ -482,6 +543,19 @@ try {
         return
     }
 
+    $summary = if ($changed) {
+        "模型目录已更新（$($changeParts -join '、')），重启 Codex 后生效。"
+    }
+    else {
+        "模型目录已是最新（$($generated.models.Count) 个模型），无需重启 Codex。"
+    }
+    $state = 'success'
+    if ($promptChangeSummary) {
+        $state = 'warning'
+        $summary += " $promptChangeSummary"
+    }
+    [IO.File]::AppendAllText($reportPath, "`n刷新结果：$summary`n", [Text.UTF8Encoding]::new($false))
+
     $publications = [ordered]@{
         'official-model-catalog.json' = $officialPath
         'model-catalog.state.json' = (Join-Path $stagedHome 'model-catalog.state.json')
@@ -494,6 +568,7 @@ try {
             Publish-File $publications[$relative] $locations[$relative]
             $published.Add($relative)
         }
+        Publish-CatalogReport -Slot 'last-refresh'
     }
     catch {
         $publishError = $_.Exception.Message
@@ -514,23 +589,20 @@ try {
         throw "Publishing failed: $publishError. Prior files restored. Backups: $backupRoot"
     }
 
-    $summary = if ($changed) {
-        "模型目录已更新（$($changeParts -join '、')），重启 Codex 后生效。"
-    }
-    else {
-        "模型目录已是最新（$($generated.models.Count) 个模型），无需重启 Codex。"
-    }
-    $state = 'success'
-    if ($promptChangeSummary) {
-        $state = 'warning'
-        $summary += " $promptChangeSummary"
-    }
     Add-Log $summary
-    [IO.File]::AppendAllText($reportPath, "`n刷新结果：$summary`n", [Text.UTF8Encoding]::new($false))
     Emit-JsonResult -State $state -Summary $summary -Details $details
 }
 catch {
     $msg = $_.Exception.Message
+    if ($reportRoot -and (Test-Path -LiteralPath $reportRoot) -and $publishedReportRoot) {
+        # Failed operations keep their draft report; the fixed slots still describe prior successes.
+        $snapshotDetails = @($snapshotDetails | ForEach-Object { $_.Replace($publishedReportRoot, $reportRoot) })
+        $promptChangeDetails = @($promptChangeDetails | ForEach-Object { $_.Replace($publishedReportRoot, $reportRoot) })
+        $failureDetails = @($failureDetails | ForEach-Object { $_.Replace($publishedReportRoot, $reportRoot) })
+        for ($index = 0; $index -lt $logs.Count; $index++) {
+            $logs[$index] = $logs[$index].Replace($publishedReportRoot, $reportRoot)
+        }
+    }
     if ($stage -and $fetchedOfficial) {
         $keepStage = $true
         $alreadyMentioned = ($msg -like "*$stage*") -or (@($logs | Where-Object { $_ -like "*$stage*" }).Count -gt 0)
