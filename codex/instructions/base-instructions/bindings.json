@@ -1,4 +1,5 @@
 {
+  "gpt-6.3-astra": "astra-6-3-base-instructions.md",
   "gpt-6.2-astra": "astra-6-2-base-instructions.md",
   "gpt-6-astra": "astra-base-instructions.md",
   "gpt-6.2-sol": "sol-6-2-base-instructions.md",
