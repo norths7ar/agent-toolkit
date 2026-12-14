@@ -18,28 +18,45 @@
 
 ## DeepSeek Harness 插件
 
-### 独立插件
+### [模型更新](https://github.com/norths7ar/dsh-model-updater)
 
-在 DSH 的“插件 → 添加插件”中输入对应 GitHub 仓库链接即可安装。详细用法见各插件 README。
+从提供商获取模型列表，对比并更新本地模型配置，也可以离线检查失效配置。
 
-| 插件 | 用途 |
-| --- | --- |
-| [提示词](https://github.com/norths7ar/dsh-model-guidance) | 为不同模型设置提示词与行为偏好 |
-| [任务通知](https://github.com/norths7ar/dsh-task-notifications) | 任务结束或需要处理时提醒，点击通知进入对应会话 |
-| [模型更新](https://github.com/norths7ar/dsh-model-updater) | 查询提供商的模型列表，对比并更新 DSH 模型配置 |
+**按需维护** · 适配 DSH Desktop `0.3.0-rc.1`
 
-本仓库通过 submodule 收录这三个插件。需要源码时，克隆后运行：
+### [提示词](https://github.com/norths7ar/dsh-model-guidance)
+
+在标准模式下，按提供商和模型分别设置提示词与行为偏好。
+
+**按需维护** · 适配 DSH Desktop `0.3.0-rc.1`
+
+### [第二意见](deepseek-harness/plugins/dsh-second-opinion/)
+
+针对已有回复邀请其他模型提供独立意见，预览后再决定是否创建分支继续对话。
+
+**停止维护** · 最后适配 DSH Desktop `0.2.2-rc.3`
+
+### [最新消息撤回与修改](deepseek-harness/plugins/dsh-latest-message-edit/)
+
+将最新一条用户消息带回输入框修改。如果模型已经调用工具，修改后会保留已执行的操作及结果。
+
+**停止维护** · 最后适配 DSH Desktop `0.2.2-rc.3`
+
+### [任务通知](https://github.com/norths7ar/dsh-task-notifications)
+
+任务结束、等待审批或需要回答问题时发送系统通知，点击通知即可打开对应会话。
+
+**已归档** · 最后适配 DSH Desktop `0.2.2-rc.5` · 新版 DSH 推荐使用 [dsh-notify-me](https://github.com/chromoany/dsh-notify-me)。
+
+### 安装与源码
+
+在 DSH 的“插件 → 添加插件”中，输入上方标题链接指向的独立 GitHub 仓库地址，或选择下载到本地的插件目录。
+
+模型更新、提示词和任务通知通过 Git 子模块收录。克隆本仓库后，运行以下命令获取这三个插件的源码：
 
 ```sh
 git submodule update --init --recursive
 ```
-
-### 其他插件
-
-- [第二意见](deepseek-harness/plugins/dsh-second-opinion/README.md)：在回复旁邀请其他模型，先预览意见，再选择是否创建分支继续聊。
-- [最新消息撤回与修改](deepseek-harness/plugins/dsh-latest-message-edit/)：将最新用户消息带回输入框修改，保留已经执行的工具操作及结果。
-
-下载仓库后，在 DSH 的“插件 → 添加插件”中选择对应插件目录安装。
 
 相关文档：[前端设计约定](deepseek-harness/docs/frontend-design.md)、[DSH 已知问题](deepseek-harness/docs/known-issues.md)。
 
