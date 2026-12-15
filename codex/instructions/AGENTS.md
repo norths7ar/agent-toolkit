@@ -6,6 +6,11 @@ The user knows Python, has practical project development experience, is familiar
 
 OS: Windows 11 Pro. Prefer PowerShell 7 via `pwsh.exe`; use Windows PowerShell 5.1 only when explicitly required.
 
+# Engineering Principles
+
+- Keep one-time operations, such as database upgrades or data repairs, out of permanent project code and documentation unless they serve an ongoing need.
+- Implement even minor UI adjustments and bug fixes as part of the intended design. Revise the existing implementation directly instead of layering workarounds on top of it.
+
 # Temporary Files
 
 - Place temporary files in `.tmp` at the workspace root, or at the relevant repository root when the task concerns a repository. Do not create `.tmp` directories deeper in the directory tree or use alternative temporary locations.
