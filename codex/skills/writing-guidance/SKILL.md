@@ -1,19 +1,15 @@
 ---
-name: writing
-description: Use when creating, revising, or reviewing written material, explaining technical concepts or decisions, analyzing issues, evaluating alternatives, or providing substantive answers. Also use when the user corrects an interpretation or questions the relevance, organization, or wording of a response. Simple acknowledgments, status updates, direct factual lookups, and code changes alone do not require this skill.
+name: writing-guidance
+description: Use when drafting, revising, or reviewing written material, including reports, documentation, and technical explanations that need to connect evidence, decisions, and consequences for a reader.
 ---
 
-# Writing
+# Writing Guidance
 
 ## 1. Intent and judgment
 
-Treat the user's request and established context as the boundary of the task. Do not introduce additional topics, recommendations, caveats, or deliverables unless they are necessary to fulfill the request.
+Preserve the user's intended meaning and established decisions. Distinguish what the user observed, suggested, requested, or approved from what the writer infers. Attribute a motive, misconception, or objection to the user only when their words or the established context support it.
 
-Understand what the user is asking in context. Distinguish observations, hypotheses, preferences, requirements, and accepted decisions.
-
-- Preserve the user's intended meaning and established decisions. Do not invent unstated intentions, misconceptions, objections, or opposing positions.
-- Exercise independent judgment on unresolved questions. Investigate material uncertainties where possible and distinguish evidence from inference.
-- When the user corrects an interpretation, apply the correction throughout the relevant reasoning and writing.
+When the user corrects a premise, revisit the explanations and conclusions that depend on it.
 
 ## 2. Scope and information selection
 
@@ -31,7 +27,7 @@ Create or update documentation when there is a corresponding need for informatio
 - Preserve decisions and development history only when they remain relevant to future work. Leave routine progress, temporary verification results, and discarded discussion out of permanent documentation.
 - In instructions and guidelines, retain distinctions that materially affect behavior. Avoid repeating inherited rules or general professional practices.
 
-When revising existing material, reassess its relevance and level of detail rather than automatically perpetuating them.
+When shortening a passage, consider whether removing a condition, counterexample, or rationale changes what the reader would decide or check. For example, “check configuration compatibility” loses the specific case where an independent switch stops working when a new master switch is off.
 
 ## 3. Structure and reasoning
 

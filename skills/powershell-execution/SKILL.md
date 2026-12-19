@@ -1,9 +1,9 @@
 ---
-name: powershell
+name: powershell-execution
 description: Use for PowerShell scripts, complex native arguments, process or filesystem mutations, and shell invocation troubleshooting. Skip simple read-only commands.
 ---
 
-# PowerShell
+# PowerShell Execution
 
 ## Before Execution
 
@@ -20,7 +20,7 @@ Before submitting a command, briefly check shell syntax, argument boundaries, va
 
 ## Invocation and Errors
 
-For simple, routine CLI invocations without complex quoting or spaces in executable paths, prefer direct literal invocations (e.g., `git -C OpenFic status`) so host prefix-matching auto-approval continues to work smoothly. When executable paths contain spaces, arguments are constructed dynamically, or quoting/escaping is nontrivial, invoke native executables with `&` and an argument array, never a constructed command string:
+For fixed CLI calls, write the command directly so the host can match approved prefixes. Quote an argument containing spaces: `git -C 'E:\My Project' status`. To invoke a quoted executable path, use the call operator: `& 'C:\Program Files\App\tool.exe' --version`. When assembling arguments dynamically, keep each argument as a separate array element and splat the array at invocation. Do not build a command string:
 
 ```powershell
 $exe = 'C:\Path With Spaces\tool.exe'

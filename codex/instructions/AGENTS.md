@@ -16,7 +16,7 @@ Windows 11 Pro. Use PowerShell 7 (`pwsh.exe`); use Windows PowerShell 5.1 only w
 # Verification and Testing
 
 - Verify changes through normal entry points and check the outcome of the actual workflow. Run existing tests and other checks appropriate to the risk.
-- Obtain user approval before adding or modifying tests. Explain the concrete risk and what the proposed tests would verify.
+- Use `workflow-testing` to assess test coverage. Before adding or modifying a test, explain the user outcome to verify, the gap in existing coverage, and why adding or modifying a test is warranted. Wait for user approval before making the change. You may delete tests at your discretion; explain why.
 - Run the project's linter and formatter on affected code, resolve relevant issues, and review the diff. Preserve unrelated changes and line endings. Keep broad formatting separate.
 
 # Documentation
@@ -33,28 +33,18 @@ Use `.tmp/` only at the relevant repository root or, for workspace tasks, the wo
 
 # Development Environment
 
-- Follow existing project versions, lockfiles, package managers, tooling, and scripts. Verify the versions actually invoked.
-- For new projects or explicit alignment, use `E:/Projects/agent-workspace/machine-rebuild/tooling-versions.json` and adjacent configs. Record runtime and package manager versions, pin lint and format dependencies exactly, and update lockfiles.
-- When updating baselines, check stable releases and compatibility independently of installed versions. Maintain npm separately from Node.js. Leave existing projects unchanged unless requested.
-
-## Python
-
-- Default to uv (`C:/Users/jnkyl/.local/bin/uv.exe` if absent from PATH). Respect `pyproject.toml`, `uv.lock`, and `.python-version`. Never install Python packages globally. For existing Conda projects use `conda run --no-capture-output -n <env> ...`.
-- Explain any dependency or deployment constraint requiring a different Python baseline. Use modern supported idioms. Do not silence type errors with Any, unjustified casts, or suppressions.
-- For new tooling, adapt the shared `ruff.toml` for linting, imports, and formatting, and the shared Pyright settings in `pyproject.toml` for the project's Python version and paths.
-
-## JavaScript and TypeScript
-
-- Prefer TypeScript for new code. Leave existing JavaScript in place unless migration is requested. Default new web frontends to React, Vite, TypeScript, and pnpm.
-- For new tooling, adapt the shared `eslint.config.mjs` and `prettier.config.json` (as `.prettierrc.json`) to the runtime, framework, and generated files. Use compatible plugins.
+- Follow the project's declared versions, lockfiles, package manager, and scripts. Verify the versions actually invoked; keep Python packages out of the global environment.
+- Use `project-toolchain` for new projects, toolchain changes, shared baseline updates, or discrepancies between declared and active tools.
+- In Python, use modern idioms supported by the project. Do not silence type errors with Any, unjustified casts, or suppressions.
 
 # Skill Routing
 
-- Use the `powershell` skill for scripts, complex native arguments, process or filesystem mutations, and shell invocation failures.
+- When using a skill, read its entire SKILL.md before applying it. If the output is truncated, retrieve the missing content. Read referenced files as needed.
+- Use the `powershell-execution` skill for scripts, complex native arguments, process or filesystem mutations, and shell invocation failures.
 - Use `git-workflow` for Git or gh writes, pushes, releases, and permission, authentication, or signing failures.
 
 # Delegation and Model Selection
 
-- Use `delegation` when work has independently delegable subtasks or the user requests multi-agent work. Delegate when cost savings, context isolation, parallel work, or independent judgment justify the overhead. Decide implementation and independent review separately.
+- Use `agent-delegation` when work has independently delegable subtasks or the user requests multi-agent work. Delegate when cost savings, context isolation, parallel work, or independent judgment justify the overhead. Decide implementation and independent review separately.
 - You may delegate and select advertised model IDs without asking. Prefer Sol or Terra for implementation and investigation, Astra for demanding architecture or review, and Luna for bounded work when it fits. Match agent count and effort to the task and budget. If unavailable, choose another suitable model or work locally.
 - Subagents must not recursively delegate without explicit authorization.

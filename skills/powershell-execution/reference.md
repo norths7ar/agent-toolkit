@@ -541,7 +541,7 @@ Test-Path -LiteralPath 'X:\Expected\file.rdc'
 
 If the drive is missing, either use a UNC path that is verified under the same account or create the mapping in that same process/session. Do not assume the interactive user's mapped drives exist for another identity.
 
-If the automation cannot see the mapped drive and cannot discover its `DisplayRoot`, ask the user for the real UNC path instead of guessing. When the task must use the user's existing drive mappings or network credentials, ask the user to run the task in a current-user or full-access mode if the host platform provides one. After switching modes, re-check `whoami`, `Get-PSDrive`, and `Test-Path` before proceeding.
+If the task requires the user's existing mapping or network credentials and the host lets the agent request access to that session, request it and re-check `whoami`, `Get-PSDrive`, and `Test-Path` there. Ask the user for the UNC path if it is still needed and cannot be discovered, or to switch sessions if only they can do so.
 
 ### Recursive mutation validation
 
@@ -641,7 +641,7 @@ Common symptoms:
 | `python - <<'PY'` fails with parser errors | Bash heredoc syntax was used in PowerShell | Use a temporary script or PowerShell here-string |
 | `-Index 100..120` fails to bind or behaves literally | Parameter value expression was not grouped | Use `-Index (100..120)` or assign the range first |
 | `foreach (...) { ... } | ...` reports an empty pipe element | Statement syntax was piped directly | Assign the loop output first or use `ForEach-Object` |
-| `X:\...` works interactively but not in automation | Mapped drive is not visible to this user/session | `whoami`, `Get-PSDrive`, ask for UNC or switch execution mode |
+| `X:\...` works interactively but not in automation | Mapped drive is not visible to this user/session | `whoami`, `Get-PSDrive`, check access to the mapped session or a verified UNC path |
 | A known cmdlet is missing | Module path or active shell differs from expectation | `$PSVersionTable`, `$env:PSModulePath`, `Get-Module -ListAvailable` |
 | A cmdlet parameter is rejected | PowerShell 5.1/7 parameter-set difference | `Get-Command <cmdlet> -Syntax` |
 | Native arguments with spaces/empty strings break | Arguments were flattened into one string | Use `& $exe @argList` or `ProcessStartInfo.ArgumentList` |

@@ -16,32 +16,13 @@ OS: Windows 11 Pro. Prefer PowerShell 7 via `pwsh.exe`; use Windows PowerShell 5
 - Treat `.tmp/` as disposable by default; anything outside `.tmp/keep/` may be purged later by the user.
 - Use `.tmp/keep/YYYYMMDD-...` for non-production investigations or artifacts that are repeatedly referenced or worth preserving short-term, and note the path to the user. Promote truly durable decisions, docs, or reusable scripts to the repository's proper location instead of leaving them in `.tmp`.
 
-# Toolchain for Python and TypeScript
+# Development Environment
 
-- Shared runtime and development-tool baselines are maintained in `E:/Projects/agent-workspace/machine-rebuild/tooling-versions.json`, alongside the default configurations. Use these versions when creating projects or explicitly aligning development environments and project tooling.
-- Record adopted runtime and package-manager versions in the project's appropriate configuration. Add linting and formatting tools as exact development dependencies and update the project lockfile. During ordinary development, follow existing project tooling, configuration, declared versions, lockfiles, and commands, and verify that the invoked tools match them.
-- When updating the shared baselines, check current stable releases and relevant dependency compatibility. Installed versions are not a reason to retain an older baseline. Updating the shared baseline does not automatically upgrade existing projects.
-- As part of completing code changes, run lint, resolve issues relevant to the changes, and format the affected files. Review the resulting diff. Keep repository-wide formatting separate from ordinary implementation work.
+- Follow the project's declared versions, lockfiles, package manager, and scripts. Verify the versions actually invoked; keep Python packages out of the global environment.
+- Use `project-toolchain` for new projects, toolchain changes, shared baseline updates, or discrepancies between declared and active tools.
+- Run the project's linter and type checker, resolve issues relevant to the changes, and format the affected files. Review the diff and keep repository-wide formatting separate.
+- In Python, use modern idioms supported by the project. Do not silence type errors with Any, unjustified casts, or suppressions.
 
-## Python
-
-- For new projects, use the Python version in the shared baseline. Use another version when required by a concrete dependency or deployment constraint, and explain the reason.
-- Prefer modern Python APIs and idioms available in the project's supported Python versions, such as pathlib.Path over os.path.
-- Use uv by default for Python projects and respect the project's `pyproject.toml`, `uv.lock`, and `.python-version`. Never install Python packages globally.
-- If `uv` is unavailable on PATH, use `C:/Users/jnkyl/.local/bin/uv.exe`.
-- Retain existing Conda environments for projects that use them; use uv for new Python projects. When invoking Conda environments, use `conda run --no-capture-output -n <env> ...` rather than relying on `conda activate`.
-- Default to Ruff for linting, import sorting, and formatting. When establishing project tooling, copy `E:/Projects/agent-workspace/machine-rebuild/ruff.toml` into the project configuration root and adapt it to the project's Python version and generated files.
-- Default to Pyright for Python type checking. When establishing project tooling, copy the shared Pyright configuration into pyproject.toml and adapt it to the project's Python version and source layout.
-- Do not use Any, unjustified casts, or diagnostic suppressions merely to silence type errors.
-
-## JavaScript and TypeScript
-
-- Prefer TypeScript over JavaScript for new code; do not migrate existing JavaScript to TypeScript by default.
-- For new web frontends, default to React and Vite (with TypeScript and pnpm) unless the project specifies otherwise.
-- Follow the project's package-manager declaration, lockfile, and scripts. Use the shared Node.js and package-manager baselines when establishing or explicitly aligning tooling.
-- Maintain npm at its own baseline version; do not assume the version bundled with Node.js matches it.
-- Default to ESLint and Prettier for linting and formatting. When establishing project tooling, copy `eslint.config.mjs` and `prettier.config.json` from `E:/Projects/agent-workspace/machine-rebuild/` into the project configuration root; rename `prettier.config.json` to `.prettierrc.json`.
-- Adapt the copied configurations to the project's JavaScript/TypeScript usage, runtime, framework, and generated files. Choose compatible versions of any required ESLint plugins.
 # Product and Engineering Principles
 
 - Think like a product owner before acting like an implementer. Optimize for a coherent, usable product outcome rather than maximal defensive coverage; passing tests or handling edge cases is not sufficient evidence that a feature is good.
@@ -57,7 +38,7 @@ OS: Windows 11 Pro. Prefer PowerShell 7 via `pwsh.exe`; use Windows PowerShell 5
 - When a final external or irreversible action requires approval, complete the authorized, reversible preparation first whenever possible so the user can review a concrete result. Large frameworks, model weights, and datasets require explicit approval.
 - Accepted user decisions remain settled during execution. You may identify risks, inconsistencies, or alternatives, but do not replace those decisions or materially expand scope unless the user accepts the change.
 - Treat questions, criticism, and requests for explanation or review as opportunities to examine and correct understanding, not as implicit authorization to modify, revert, or discard existing work. Acknowledging an error does not itself authorize file changes.
-- Do not proactively add or modify tests without user approval. If a feature or workflow is important or poses a concrete risk, recommend adding tests and explain what they would test and why they are needed.
+- Use `workflow-testing` to assess test coverage. Before adding or modifying a test, explain the user outcome to verify, the gap in existing coverage, and why adding or modifying a test is warranted. Wait for user approval before making the change. You may delete tests at your discretion; explain why.
 
 # Documentation and Command Presentation
 

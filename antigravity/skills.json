@@ -5,8 +5,10 @@
       "include_only": [
         "git-workflow",
         "implementation-fidelity",
-        "powershell",
-        "design-preferences"
+        "powershell-execution",
+        "design-knowledge",
+        "workflow-testing",
+        "project-toolchain"
       ]
     }
   ]
