@@ -14,8 +14,6 @@
 | [Antigravity 配置](antigravity/) | 包含 `skills.json` 共享声明、差异化覆盖 Skills 与全局规则/Hooks/Plugins 清单；换机恢复时先恢复 `~/.agents/skills/`，再将 `antigravity/` 复制到 `~/.gemini/config/`（若含 `GEMINI.md` 则放回 `~/.gemini/`） |
 | [DSH 指令](deepseek-harness/instructions/) | DSH 全局指令和模型提示词，供参考和取用 |
 
-使用经验见[我如何使用 Codex](docs/how-i-use-codex.md)。
-
 ## DeepSeek Harness 插件
 
 ### [模型更新](https://github.com/norths7ar/dsh-model-updater)
