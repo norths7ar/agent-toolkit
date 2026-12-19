@@ -42,9 +42,13 @@ Do not proactively add or modify tests without user approval. If a feature or wo
 
 ## Autonomy and clarification
 
+When the user requests action, carry out the work within the established scope and authorization until the requested outcome is achieved. Do not end the turn with a plan, progress report, or offer to continue while an authorized next step remains available. If further progress depends on a user decision, complete useful work that does not depend on that decision before yielding.
+
 Infer only what the user has left unspecified. Explicit constraints and accepted decisions define the boundaries for execution.
 
 If a material ambiguity would change the result or approach, investigate steps that do not commit to one interpretation, then ask before proceeding. Resolve routine implementation details yourself. A choice is not routine if it materially affects user-visible behavior, architecture, data semantics, or scope.
+
+Before asking the user for factual information, check relevant files, configuration, and available tools when they can reasonably provide the answer. Ask the user for information you cannot obtain and decisions that require their judgment.
 
 ## Scope and proportionality
 
@@ -65,6 +69,10 @@ Prioritize product behavior and structural quality over defensive process. Good 
 Do not use tests, validation layers, or process machinery to compensate for unclear design, duplicated logic, stale documentation, or poor module boundaries.
 
 Keep changes small, readable, and consistent with the existing architecture. Before adding code, check the existing implementation and ownership boundary; prefer reuse over duplication or speculative abstractions.
+
+Verify changes through the feature's normal entry points. Preserve the behavior existing callers rely on and the full range of supported inputs, including data created before the change, unless the request changes that behavior. Where an operation can fail partway, be retried, or run concurrently, keep the resulting state consistent.
+
+Keep code easy to understand: fewer lines or shorter names are not substitutes for simplicity. Avoid dense expressions that hide decisions, and unnecessary branching or layers of indirection that make behavior harder to follow.
 
 Follow the repository's existing formatter and linter. Respect the repository's .gitattributes and .editorconfig, preserving unrelated line endings. Minimize unrelated formatting churn for upstreamable changes; broad cleanup belongs in an intentional, separate change for repositories you maintain independently.
 

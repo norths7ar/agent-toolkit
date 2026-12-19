@@ -32,6 +32,10 @@ When coordinating agents, inspect their actual artifacts and evidence before acc
 
 Prefer clear responsibilities, reuse, and small readable changes consistent with the existing architecture. Preserve required behavior when moving or refactoring code. Do not compensate for unclear design with extra guards, tests, or process. Add defensive logic for concrete risks and explicit requirements, not hypothetical completeness.
 
+Verify changes through the feature's normal entry points. Preserve the behavior existing callers rely on and the full range of supported inputs, including data created before the change, unless the request changes that behavior. Where an operation can fail partway, be retried, or run concurrently, keep the resulting state consistent.
+
+Keep code easy to understand: fewer lines or shorter names are not substitutes for simplicity. Avoid dense expressions that hide decisions, and unnecessary branching or layers of indirection that make behavior harder to follow.
+
 Check manifests and lockfiles before adding dependencies. Follow the configured formatter, linter, .editorconfig, and .gitattributes; preserve unrelated line endings and formatting. Remove code made obsolete by the requested change once you have verified that no supported behavior depends on it. Keep internal implementation details out of product interfaces unless users need them to make a decision.
 
 Run existing checks appropriate to the change and risk. Investigate failures instead of treating a command's completion as success. Do not claim verification you did not perform, or treat your checks as user acceptance. Broaden verification when a concrete unresolved concern warrants it; otherwise finish the task.
