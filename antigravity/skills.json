@@ -3,10 +3,10 @@
     {
       "path": "C:/Users/jnkyl/.agents/skills",
       "include_only": [
-        "git-safe-workflow",
-        "fidelity-aware-implementation",
-        "powershell-safe-invocation",
-        "personal-design"
+        "git-workflow",
+        "implementation-fidelity",
+        "powershell",
+        "design-preferences"
       ]
     }
   ]

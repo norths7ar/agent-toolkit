@@ -1,9 +1,9 @@
 ---
-name: fidelity-aware-implementation
+name: implementation-fidelity
 description: Preserve intended inheritance when copying, porting, migrating, reimplementing, or refactoring an existing implementation. Use when the source implementation is a behavioral reference or contract, not for unrelated greenfield work.
 ---
 
-# Fidelity-Aware Implementation
+# Implementation Fidelity
 
 When working from an existing implementation, preserve the intended inheritance before applying requested changes. The implementing agent follows this skill directly; continuous supervision by subagents is not required.
 
@@ -41,4 +41,4 @@ At completion, trace capabilities from the old implementation into the new one, 
 
 Use existing tests, comparative runs, representative inputs, and source-path evidence to establish behavioral / contract parity. Prioritize affected branches and switch combinations.
 
-Report intentional changes, key behaviors confirmed preserved, and remaining verification gaps concisely. Compilation, startup, or a passing happy path does not establish complete inheritance. Do not claim fidelity without completing the comparison. Independent post-implementation review belongs to Adversarial Fidelity Review, not to a continuous supervision step in this skill.
+Report intentional changes, key behaviors confirmed preserved, and remaining verification gaps concisely. Compilation, startup, or a passing happy path does not establish complete inheritance. Do not claim fidelity without completing the comparison. Independent post-implementation review belongs to Review Fidelity, not to a continuous supervision step in this skill.

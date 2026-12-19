@@ -1,4 +1,4 @@
-# PowerShell Safe Invocation Reference
+# PowerShell Reference
 
 This file contains detailed guidance and uncommon cases for the accompanying `SKILL.md`. Read only the relevant section when needed.
 

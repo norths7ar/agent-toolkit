@@ -1,9 +1,9 @@
 ---
-name: delegation-router
+name: delegation
 description: Use when work has independently delegable subtasks or the user requests multi-agent work; assign bounded work, coordinate agents, and verify results.
 ---
 
-# Delegation Router
+# Delegation
 
 Follow the applicable AGENTS.md delegation and model-selection policy. This skill covers assignment, coordination, and acceptance.
 

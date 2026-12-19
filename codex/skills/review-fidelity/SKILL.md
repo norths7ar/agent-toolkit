@@ -1,9 +1,9 @@
 ---
-name: adversarial-fidelity-review
+name: review-fidelity
 description: Review completed copies, ports, migrations, replacements, and substantial refactors for lost intent, behavior, or contracts when independent fidelity review is requested or warranted by concrete risk. Requires a separate reviewer subagent.
 ---
 
-# Adversarial Fidelity Review
+# Review Fidelity
 
 Choose review separately from implementation delegation, based on the user's request or concrete fidelity risk. Seek verifiable counterexamples to semantic preservation. Review is read-only by default.
 
@@ -49,4 +49,4 @@ The lead agent checks the evidence, retains substantiated findings, and withdraw
 
 Lead with actionable findings and briefly describe coverage and verification gaps. Include intentional changes only when they clarify the conclusion. "No findings" applies only to the examined scope; it does not establish complete equivalence.
 
-This skill works independently; the implementer need not have used Fidelity-Aware Implementation.
+This skill works independently; the implementer need not have used Implementation Fidelity.

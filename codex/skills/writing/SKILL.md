@@ -1,9 +1,9 @@
 ---
-name: writing-fidelity
+name: writing
 description: Use when creating, revising, or reviewing written material, explaining technical concepts or decisions, analyzing issues, evaluating alternatives, or providing substantive answers. Also use when the user corrects an interpretation or questions the relevance, organization, or wording of a response. Simple acknowledgments, status updates, direct factual lookups, and code changes alone do not require this skill.
 ---
 
-# Writing Fidelity
+# Writing
 
 ## 1. Intent and judgment
 

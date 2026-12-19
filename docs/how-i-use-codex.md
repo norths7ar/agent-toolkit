@@ -76,7 +76,7 @@ Skills 则放特定任务需要的方法。处理 PowerShell 调用、执行 Git
 
 ## 我现在用的几项 Skills
 
-### powershell-safe-invocation：先把 Windows 上的命令执行明白
+### powershell：先把 Windows 上的命令执行明白
 
 我在 Windows 上使用 Codex，所以首先得处理 PowerShell。这里我指定使用 PowerShell 7，也就是 `pwsh.exe`；`powershell.exe` 对应的是 Windows PowerShell 5.1，两者可以并存，装了 7 也不代表调用 `powershell.exe` 就会变成新版。
 
@@ -84,31 +84,31 @@ Skills 则放特定任务需要的方法。处理 PowerShell 调用、执行 Git
 
 所以我会明确要求它用 `pwsh.exe`，别一边写着新版的命令，一边又跑进 5.1 里执行。
 
-[`powershell-safe-invocation`](../codex/skills/powershell-safe-invocation/SKILL.md) 处理的是实际调用时的细节：不要把 Bash 的语法直接搬进 PowerShell，不要混用不同 shell 的环境变量和转义方式，处理好带空格的路径、引号和原生程序参数。
+[`powershell`](../skills/powershell/SKILL.md) 处理的是实际调用时的细节：不要把 Bash 的语法直接搬进 PowerShell，不要混用不同 shell 的环境变量和转义方式，处理好带空格的路径、引号和原生程序参数。
 
 例如，调用程序时应该把可执行文件和参数分开传，而不是先拼出一整个命令字符串，再套几层 shell 去解释。需要判断执行结果时，也要分清原生程序的退出码和 PowerShell cmdlet 的错误处理，不能混着用。
 
 它还包括文件操作和后台进程的约定，以及出错之后该怎么处理。这些细节很基础，但 Agent 连命令都没执行对，后面的工作就无从谈起。
 
-### git-safe-workflow：别为了绕过报错乱改环境
+### git-workflow：别为了绕过报错乱改环境
 
-[`git-safe-workflow`](../skills/git-safe-workflow/SKILL.md) 其实出现得很自然，和 Codex 在 Windows 沙箱环境下的权限问题有关，也包括其他 Git 流程上的问题。
+[`git-workflow`](../skills/git-workflow/SKILL.md) 其实出现得很自然，和 Codex 在 Windows 沙箱环境下的权限问题有关，也包括其他 Git 流程上的问题。
 
 例如，沙箱里访问不了凭据或者签名密钥，就应该按权限流程到沙箱外重试，而不是擅自关闭提交签名，更不是直接修改 `.git` 或项目目录的 ACL。`gh` 的认证失败也一样，先处理执行环境的问题，不要上来就折腾重新登录。
 
 另外，我有些仓库会同时推送到 GitHub 和私有 NAS 上的 Gitea，所以它需要读项目的推送约定，分别推送、分别确认结果。一个成功、一个失败，就明确告诉我，不能笼统地说“推送完成”。提交、推送、打 tag 和发 release 的授权也各有各的边界。
 
-### fidelity-aware-implementation：让你照着做，就别自己乱搞
+### implementation-fidelity：让你照着做，就别自己乱搞
 
-[`fidelity-aware-implementation`](../skills/fidelity-aware-implementation/SKILL.md) 的起因，是模型之前不止一次在应该复制、甚至照抄的情况下，跑去自己乱写实现，给我人都气晕了。所以我加了这一条，要求它 follow 我的指令，而不是自己乱搞。
+[`implementation-fidelity`](../skills/implementation-fidelity/SKILL.md) 的起因，是模型之前不止一次在应该复制、甚至照抄的情况下，跑去自己乱写实现，给我人都气晕了。所以我加了这一条，要求它 follow 我的指令，而不是自己乱搞。
 
 我让它复制一份实现，它不能擅自理解成“看懂大意以后重新写一个差不多的”。这个 Skill 要求它去读旧实现、调用方和配置，把原有行为当作任务的一部分。**我没有在需求里重新列出每一项旧功能，不代表那些功能可以随便丢。**
 
 实现的时候，要知道哪些能力保留了，哪些是我明确要求修改或删除的，哪些还没有对应上。完成以后，也得从旧实现往新实现追，看看入口、条件和效果还在不在。
 
-### adversarial-fidelity-review：让独立代理检查它到底丢了什么
+### review-fidelity：让独立代理检查它到底丢了什么
 
-[`adversarial-fidelity-review`](../codex/skills/adversarial-fidelity-review/SKILL.md) 是在我的 L4D2 AstRedux 项目里形成的。改插件的过程中，我观察到模型有可能不汇报一些隐性的、意料之外的功能丢失、配置改变等问题。所以我单独配置了这个 Skill，要求子代理去对抗父代理，给我汇报。
+[`review-fidelity`](../codex/skills/review-fidelity/SKILL.md) 是在我的 L4D2 AstRedux 项目里形成的。改插件的过程中，我观察到模型有可能不汇报一些隐性的、意料之外的功能丢失、配置改变等问题。所以我单独配置了这个 Skill，要求子代理去对抗父代理，给我汇报。
 
 它和前一个 Skill 配合：前一个要求实现时保留该保留的东西，这一个要求实现结束后，再由没有参与实现的独立代理检查一遍。
 
@@ -118,9 +118,9 @@ Skills 则放特定任务需要的方法。处理 PowerShell 调用、执行 Git
 
 我需要它把主代理没交代的损失找出来，而不是让主代理自己检查自己，最后再跟我说一次“一切正常”。
 
-### delegation-router：主代理要会分工，也要负责验收
+### delegation：主代理要会分工，也要负责验收
 
-[`delegation-router`](../codex/skills/delegation-router/SKILL.md) 是要求主代理拉起子代理的 Skill。这里我留了一些判断的自由度，让它根据任务决定怎么分工。
+[`delegation`](../codex/skills/delegation/SKILL.md) 是要求主代理拉起子代理的 Skill。这里我留了一些判断的自由度，让它根据任务决定怎么分工。
 
 委派时要把目标、上下文、相关路径、允许修改的范围和验收要求交代清楚。多个代理同时工作，要分开写入范围，别几个人一起改同一个文件，最后互相覆盖。能并行的并行，有依赖关系的就按顺序来。
 
@@ -128,9 +128,9 @@ Skills 则放特定任务需要的方法。处理 PowerShell 调用、执行 Git
 
 这里也涉及上下文和成本。OpenAI 对缓存超过一定额度之后的 credits 消耗计算会提高，所以 GPT-6 Astra、GPT-6.1 Sol 之类的模型，可以调高数值享受百万上下文，但也有代价。子代理怎么用、给多少上下文，都是工作流里需要考虑的事情。
 
-### writing-fidelity：写文档也别擅自改我的意思
+### writing：写文档也别擅自改我的意思
 
-[`writing-fidelity`](../codex/skills/writing-fidelity/SKILL.md) 是另一项相似的 Skill，用于写报告、写文档，以及修改和审阅文字。我要求它减少废话，减少无意义的防御，聚焦问题。
+[`writing`](../codex/skills/writing/SKILL.md) 是另一项相似的 Skill，用于写报告、写文档，以及修改和审阅文字。我要求它减少废话，减少无意义的防御，聚焦问题。
 
 写作时也会发生和实现时类似的问题：模型没有沿着我的意思往下写，而是自己加一些我没说过的前提、反对意见或者限制，然后花一大段去回应它自己虚构出来的问题。
 

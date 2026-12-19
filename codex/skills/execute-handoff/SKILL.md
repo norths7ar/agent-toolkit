@@ -1,9 +1,9 @@
 ---
-name: handoff-executor
+name: execute-handoff
 description: Use when executing an implementation brief handed off from an upstream design conversation (such as Antigravity/Gemini) via the user, and reporting back for review. Skip for standalone Codex conversations or open-ended exploration.
 ---
 
-# Handoff Executor
+# Execute Handoff
 
 Assume the upstream agent and Codex see the same workspace directory level. Resolve incoming relative file paths against the shared workspace root unless told otherwise. Format output file references according to the current client's requirements, keeping each file unambiguously identifiable.
 

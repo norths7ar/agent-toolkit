@@ -1,9 +1,9 @@
 ---
-name: git-safe-workflow
+name: git-workflow
 description: Use for Git or gh writes, pushes, releases, or permission, authentication, and signing failures. Skip routine read-only inspection.
 ---
 
-# Git Safe Workflow
+# Git Workflow
 
 - If git fails due to sandbox-inaccessible permissions, credentials, or signing keys, escalate and retry outside the sandbox; do not disable commit signing.
 - Do not manually modify ACL or NTFS permissions on `.git` or project folders.

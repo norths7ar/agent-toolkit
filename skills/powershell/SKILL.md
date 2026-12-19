@@ -1,9 +1,9 @@
 ---
-name: powershell-safe-invocation
+name: powershell
 description: Use for PowerShell scripts, complex native arguments, process or filesystem mutations, and shell invocation troubleshooting. Skip simple read-only commands.
 ---
 
-# PowerShell Safe Invocation
+# PowerShell
 
 ## Before Execution
 

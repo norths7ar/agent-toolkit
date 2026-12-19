@@ -47,9 +47,9 @@ OS: Windows 11 Pro. Prefer PowerShell 7 via `pwsh.exe`; use Windows PowerShell 5
 
 # Skill Routing
 
-- Use powershell-safe-invocation when writing scripts, handling complex native arguments, processes or filesystem mutations, or diagnosing shell invocation failures.
-- Use git-safe-workflow for Git or gh writes, pushes, releases, or permission, authentication, and signing failures.
-- Use delegation-router when work has independently delegable subtasks or the user requests multi-agent work.
+- Use powershell when writing scripts, handling complex native arguments, processes or filesystem mutations, or diagnosing shell invocation failures.
+- Use git-workflow for Git or gh writes, pushes, releases, or permission, authentication, and signing failures.
+- Use delegation when work has independently delegable subtasks or the user requests multi-agent work.
 
 # Delegation and Model Selection
 
