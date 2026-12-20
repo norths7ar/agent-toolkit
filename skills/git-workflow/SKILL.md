@@ -9,6 +9,7 @@ description: Use for Git or gh writes, pushes, releases, or permission, authenti
 - Do not manually modify ACL or NTFS permissions on `.git` or project folders.
 - Use conventional commit prefixes; add a short body only when useful.
 - Keep commits focused on a single logical change, including its related code, configuration, and documentation.
+- When splitting accumulated changes, use `git add -p` where hunks in the same file naturally belong to different commits. Keep intertwined edits together rather than inventing an intermediate version to separate them. Intermediate commits need not work independently; verify the final state of the batch.
 - If `gh` authentication fails inside the sandbox, retry with sandbox-external execution before re-authenticating.
 
 ## Push Targets
