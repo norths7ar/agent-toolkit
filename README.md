@@ -114,3 +114,9 @@ pwsh -NoProfile -File ./codex/scripts/Update-ModelCatalog.ps1
 - [local-translate-mcp](mcp/local-translate-mcp/)：基于 Ollama 的翻译工具。
 
 安装与配置见各项目 README。
+
+## 许可证
+
+本仓库的原创内容采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)，包括提示词、Skills、配置和代码。
+
+Git 子模块和第三方内容沿用各自的许可。[Playwright Skill](codex/skills/playwright/) 的授权和来源见 [Apache-2.0 许可证](codex/skills/playwright/LICENSE.txt) 和 [NOTICE](codex/skills/playwright/NOTICE.txt)。
